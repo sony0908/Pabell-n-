@@ -6,6 +6,6 @@
  * - Reemplaza estos valores con los de tu proyecto en Supabase -> Project Settings -> API.
  */
 window.APP_CONFIG = Object.freeze({
-  SUPABASE_URL: "https://TU-PROYECTO.supabase.co",
-  SUPABASE_ANON_KEY: "TU-CLAVE-ANON-PUBLICA-DE-SUPABASE"
+  SUPABASE_URL: "https://pwdfeijmpelhxdxqzxib.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_YsCu-Koq1idnMbtNpA0VxA_jxXOwO-c"
 });
