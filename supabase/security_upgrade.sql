@@ -51,6 +51,12 @@ CREATE POLICY "or_audit_log_select_admin"
 -- 2. PUNTO 2: Bloquear lectura de or_slots y or_state antes de validar PIN
 -- ----------------------------------------------------------------------------
 
+-- Garantizar filas iniciales y permisos de lectura SELECT para authenticated
+INSERT INTO public.or_slots (slot) VALUES (1), (2), (3), (4), (5), (6) ON CONFLICT (slot) DO NOTHING;
+INSERT INTO public.or_state (id, next_pointer) VALUES (1, 1) ON CONFLICT (id) DO NOTHING;
+
+GRANT SELECT ON public.or_slots, public.or_state, public.admin_users, public.tech_sessions, public.or_audit_log TO authenticated;
+
 DROP POLICY IF EXISTS "or_slots_select_authenticated" ON public.or_slots;
 DROP POLICY IF EXISTS "or_slots_select_verified" ON public.or_slots;
 CREATE POLICY "or_slots_select_verified"

@@ -352,6 +352,16 @@
       },
       onStatusChange: (isOnline) => {
         window.ORClient.updateConnectionPill(els.connPill, els.connText, isOnline);
+      },
+      onError: (err) => {
+        if (!err) {
+          setCallError("");
+        } else {
+          setCallError(
+            "Error al cargar los N° desde Supabase: " +
+              (err.message || err.code || "Error desconocido")
+          );
+        }
       }
     });
   }

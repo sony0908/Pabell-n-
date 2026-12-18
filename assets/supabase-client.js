@@ -132,7 +132,7 @@
   /**
    * Suscripción Realtime a or_slots y or_state con JWT explícito, reconexión y resincronización periódica.
    */
-  function subscribeRealtime(client, { onSync, onStatusChange, onSessionLost }) {
+  function subscribeRealtime(client, { onSync, onStatusChange, onSessionLost, onError }) {
     let channel = null;
     let retryTimer = null;
     let pollTimer = null;
@@ -143,6 +143,7 @@
       try {
         const data = await fetchBoardState(client);
         onStatusChange(true);
+        if (typeof onError === "function") onError(null);
         onSync(data);
       } catch (err) {
         if (err && err.code === "PGRST116" && typeof onSessionLost === "function") {
@@ -150,6 +151,9 @@
           return;
         }
         onStatusChange(false);
+        if (typeof onError === "function") {
+          onError(err);
+        }
       }
     };
 
