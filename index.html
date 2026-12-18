@@ -4,7 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rotación en tiempo real de Pabellón.">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pabellón">
   <title>Rotación Pabellón</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
@@ -29,6 +35,11 @@
 
     <section id="config-warning" class="alert-box alert-warn hidden" role="alert">
       Configura SUPABASE_URL y SUPABASE_ANON_KEY en config.js antes de usar la aplicación.
+    </section>
+
+    <!-- Aviso solo en iPhone Safari si aún no se agrega a Pantalla de inicio -->
+    <section id="ios-pwa-tip" class="alert-box alert-warn hidden" role="note">
+      En iPhone: toca Compartir (↑) → «Agregar a pantalla de inicio» y ábrela desde el ícono para recibir avisos con pantalla bloqueada.
     </section>
 
     <!-- Vista 1: Ingreso rápido -->
@@ -102,6 +113,7 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button id="btn-enable-push" type="button" class="btn btn-primary btn-sm">🔔 Activar avisos</button>
           <button id="btn-test-sound" type="button" class="btn btn-secondary btn-sm">Probar audio</button>
           <button id="btn-switch-slot" type="button" class="btn btn-ghost btn-sm">Cambiar N°</button>
         </div>

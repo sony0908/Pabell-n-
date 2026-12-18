@@ -5,9 +5,10 @@
 *.local
 
 # Respaldos locales del directorio telefónico (.json) — 100% offline
-# Se bloquean todos los archivos .json por defecto y solo se permite vercel.json
+# Se bloquean todos los archivos .json por defecto y solo se permiten vercel.json y package.json
 *.json
 !vercel.json
+!package.json
 
 # Dependencias y archivos de despliegue
 node_modules/

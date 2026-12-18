@@ -451,6 +451,10 @@
 
       if (realtimeSub) await realtimeSub.refresh();
 
+      if (data && data.slot) {
+        dispatchWebPush(data.slot, data.call_level || 1, surgery);
+      }
+
       if (data && data.action === "escalated") {
         window.ORClient.showToast(
           window.ORClient.formatCallOrdinal(data.call_level) + " enviado al N° " + data.slot
@@ -464,6 +468,24 @@
       window.ORClient.showToast(msg);
     } finally {
       renderDashboard();
+    }
+  }
+
+  async function dispatchWebPush(slot, callLevel, surgery) {
+    try {
+      const { data: sess } = await client.auth.getSession();
+      const token = sess && sess.session && sess.session.access_token;
+      if (!token) return;
+      await fetch("/api/send-push", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token
+        },
+        body: JSON.stringify({ slot, call_level: callLevel, surgery })
+      });
+    } catch (_err) {
+      // No bloquear el flujo Realtime si Push aún no está configurado
     }
   }
 

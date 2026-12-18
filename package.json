@@ -1,0 +1,9 @@
+{
+  "name": "pabellon-rotacion",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "web-push": "^3.6.7"
+  }
+}

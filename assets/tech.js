@@ -55,6 +55,131 @@
     }
   }
 
+  let swRegistration = null;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = window.atob(base64);
+    const output = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) {
+      output[i] = raw.charCodeAt(i);
+    }
+    return output;
+  }
+
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  }
+
+  function isStandalonePwa() {
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  async function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return null;
+    try {
+      swRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      return swRegistration;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function saveSubscriptionToServer(sub) {
+    if (!sub || !client) return;
+    const json = sub.toJSON();
+    if (!json || !json.endpoint || !json.keys || !json.keys.p256dh || !json.keys.auth) return;
+    const { error } = await client.rpc("rpc_save_push_subscription", {
+      p_endpoint: json.endpoint,
+      p_p256dh: json.keys.p256dh,
+      p_auth: json.keys.auth
+    });
+    if (error) throw error;
+  }
+
+  function updatePushButtonUI(active) {
+    if (!els.btnEnablePush) return;
+    if (active) {
+      els.btnEnablePush.textContent = "🔔 Avisos activos";
+      els.btnEnablePush.classList.remove("btn-primary");
+      els.btnEnablePush.classList.add("btn-secondary");
+    } else {
+      els.btnEnablePush.textContent = "🔔 Activar avisos";
+      els.btnEnablePush.classList.remove("btn-secondary");
+      els.btnEnablePush.classList.add("btn-primary");
+    }
+  }
+
+  async function syncExistingPushSubscription() {
+    try {
+      if (!("PushManager" in window)) return;
+      const reg = swRegistration || (await registerServiceWorker());
+      if (!reg) return;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await saveSubscriptionToServer(existing);
+        updatePushButtonUI(true);
+      } else {
+        updatePushButtonUI(false);
+      }
+    } catch (_err) {
+      updatePushButtonUI(false);
+    }
+  }
+
+  async function handleEnablePush() {
+    window.ORClient.unlockAudio();
+
+    if (isIosDevice() && !isStandalonePwa()) {
+      window.ORClient.showToast("En iPhone: Compartir (↑) → Agregar a pantalla de inicio primero.");
+      return;
+    }
+
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      window.ORClient.showToast("Este navegador no soporta notificaciones Push en segundo plano.");
+      return;
+    }
+
+    els.btnEnablePush.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        window.ORClient.showToast("Permiso de notificaciones denegado en el dispositivo.");
+        return;
+      }
+
+      const cfgRes = await fetch("/api/push-config", { cache: "no-store" });
+      if (!cfgRes.ok) throw new Error("No se pudo obtener la configuración Push del servidor.");
+      const cfg = await cfgRes.json();
+      if (!cfg.configured || !cfg.vapidPublicKey) {
+        throw new Error("Falta configurar las variables VAPID en Vercel.");
+      }
+
+      const reg = swRegistration || (await registerServiceWorker());
+      if (!reg) throw new Error("No se pudo registrar el Service Worker.");
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey)
+        });
+      }
+
+      await saveSubscriptionToServer(sub);
+      updatePushButtonUI(true);
+      window.ORClient.showToast("Notificaciones Push activadas (funcionan con pantalla bloqueada)");
+    } catch (err) {
+      window.ORClient.showToast(err.message || "No se pudieron activar los avisos Push");
+    } finally {
+      els.btnEnablePush.disabled = false;
+    }
+  }
+
   // Referencias DOM
   const els = {};
 
@@ -62,6 +187,7 @@
     els.connPill = document.getElementById("conn-pill");
     els.connText = document.getElementById("conn-text");
     els.configWarning = document.getElementById("config-warning");
+    els.iosPwaTip = document.getElementById("ios-pwa-tip");
 
     els.loginView = document.getElementById("login-view");
     els.loginForm = document.getElementById("tech-login-form");
@@ -82,6 +208,7 @@
     els.mySlotHeading = document.getElementById("my-slot-heading");
     els.myStatusSub = document.getElementById("my-status-sub");
     els.myStatusBadge = document.getElementById("my-status-badge");
+    els.btnEnablePush = document.getElementById("btn-enable-push");
     els.btnTestSound = document.getElementById("btn-test-sound");
     els.btnSwitchSlot = document.getElementById("btn-switch-slot");
 
@@ -157,6 +284,7 @@
     els.loginView.classList.add("hidden");
     els.boardView.classList.remove("hidden");
     els.connPill.classList.remove("hidden");
+    syncExistingPushSubscription();
 
     if (realtimeSub) realtimeSub.destroy();
     realtimeSub = window.ORClient.subscribeRealtime(client, {
@@ -489,6 +617,13 @@
 
     client = window.ORClient.createSupabaseClient();
 
+    // Mostrar aviso en iPhone Safari si aún no está agregada a Pantalla de inicio
+    if (els.iosPwaTip && isIosDevice() && !isStandalonePwa()) {
+      els.iosPwaTip.classList.remove("hidden");
+    }
+
+    registerServiceWorker();
+
     // Desbloquear audio en el primer toque del usuario móvil
     document.addEventListener("pointerdown", () => window.ORClient.unlockAudio(), { once: true });
 
@@ -496,6 +631,9 @@
       requestNotificationPermission();
       handleLoginSubmit(ev);
     });
+    if (els.btnEnablePush) {
+      els.btnEnablePush.addEventListener("click", handleEnablePush);
+    }
     els.btnGoingUp.addEventListener("click", handleGoingUp);
     els.btnUrgentGoingUp.addEventListener("click", handleGoingUp);
     els.btnMarkDown.addEventListener("click", handleMarkDown);
