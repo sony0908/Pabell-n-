@@ -12,6 +12,7 @@
   let realtimeSub = null;
   let boardSlots = [];
   let boardState = null;
+  let lastBoardSnapshot = "";
   let currentView = "anexos";
 
   const els = {};
@@ -45,6 +46,8 @@
     els.btnLogin = document.getElementById("btn-admin-login");
 
     els.dashboard = document.getElementById("admin-dashboard");
+    els.suggestBigBadge = document.getElementById("admin-suggest-big-badge");
+    els.callError = document.getElementById("admin-call-error");
     els.callModeLabel = document.getElementById("call-mode-label");
     els.suggestedDisplay = document.getElementById("suggested-tech-display");
     els.pointerSelect = document.getElementById("pointer-select");
@@ -147,12 +150,19 @@
 
     // 1. Consola de llamado dinámico (1° -> 2° -> 3° llamado)
     els.btnDynamicCall.className = "btn btn-lg";
+    if (els.suggestBigBadge) {
+      els.suggestBigBadge.className = "admin-suggest-big-badge";
+    }
     if (activeCall) {
-      const slotLabel = activeCall.slot === 6 ? "Cupo 6 (SOS)" : "Cupo " + activeCall.slot;
+      const slotLabel = activeCall.slot === 6 ? "N° 6 (SOS)" : "N° " + activeCall.slot;
       const techLabel = activeCall.tech_name || "Sin asignar";
+      if (els.suggestBigBadge) {
+        els.suggestBigBadge.textContent = activeCall.slot === 6 ? "SOS" : "N° " + activeCall.slot;
+        els.suggestBigBadge.classList.add("is-alert");
+      }
       els.callModeLabel.textContent = "Llamado activo sin confirmar";
       els.suggestedDisplay.textContent =
-        slotLabel + " — " + techLabel + " (" + formatCallOrdinal(activeCall.call_level) + ")";
+        techLabel + " (" + formatCallOrdinal(activeCall.call_level) + ")";
 
       if (document.activeElement !== els.inputSurgery && activeCall.surgery) {
         els.inputSurgery.value = activeCall.surgery;
@@ -184,23 +194,33 @@
       els.btnCancelActiveCall.classList.add("hidden");
 
       if (suggestedSlot === 6) {
+        if (els.suggestBigBadge) {
+          els.suggestBigBadge.textContent = "SOS";
+          els.suggestBigBadge.classList.add("is-sos");
+        }
         els.suggestedDisplay.textContent =
-          "Cupo 6 (SOS) — " + ((suggestedRow && suggestedRow.tech_name) || "Sin asignar");
+          (suggestedRow && suggestedRow.tech_name) || "Sin asignar";
         els.btnDynamicCall.classList.add("btn-warning");
         els.btnDynamicCall.textContent = "Primer llamado (SOS)";
         els.btnDynamicCall.disabled = false;
         els.activeCallHint.textContent =
-          "Cupos 1–5 ocupados: se asignará automáticamente el cupo 6 (SOS).";
+          "N° 1–5 ocupados: se asignará automáticamente el N° 6 (SOS).";
       } else if (suggestedSlot) {
+        if (els.suggestBigBadge) {
+          els.suggestBigBadge.textContent = "N° " + suggestedSlot;
+        }
         els.suggestedDisplay.textContent =
-          "Cupo " + suggestedSlot + " — " + ((suggestedRow && suggestedRow.tech_name) || "Sin asignar");
+          (suggestedRow && suggestedRow.tech_name) || "Sin asignar";
         els.btnDynamicCall.classList.add("btn-primary");
         els.btnDynamicCall.textContent = "Primer llamado";
         els.btnDynamicCall.disabled = false;
         els.activeCallHint.textContent =
-          "Al emitir el Primer llamado, el puntero avanzará automáticamente al siguiente cupo (1→2→3→4→5→1).";
+          "Al emitir el Primer llamado, el puntero avanzará automáticamente al siguiente N° (1→2→3→4→5→1).";
       } else {
-        els.suggestedDisplay.textContent = "Todos los cupos (1–6) ocupados";
+        if (els.suggestBigBadge) {
+          els.suggestBigBadge.textContent = "—";
+        }
+        els.suggestedDisplay.textContent = "Todos los N° (1–6) ocupados";
         els.btnDynamicCall.classList.add("btn-secondary");
         els.btnDynamicCall.textContent = "Sin cupos libres";
         els.btnDynamicCall.disabled = true;
@@ -337,8 +357,12 @@
     switchView("anexos");
 
     if (realtimeSub) realtimeSub.destroy();
+    lastBoardSnapshot = "";
     realtimeSub = window.ORClient.subscribeRealtime(client, {
       onSync: ({ slots, state }) => {
+        const snap = JSON.stringify({ slots, state });
+        if (snap === lastBoardSnapshot) return;
+        lastBoardSnapshot = snap;
         boardSlots = slots;
         boardState = state;
         renderDashboard();
@@ -347,6 +371,17 @@
         window.ORClient.updateConnectionPill(els.connPill, els.connText, isOnline);
       }
     });
+  }
+
+  function setCallError(msg) {
+    if (!els.callError) return;
+    if (!msg) {
+      els.callError.classList.add("hidden");
+      els.callError.textContent = "";
+      return;
+    }
+    els.callError.textContent = msg;
+    els.callError.classList.remove("hidden");
   }
 
   async function handleAdminLogin(ev) {
@@ -400,9 +435,10 @@
 
   async function handleCallSubmit(ev) {
     ev.preventDefault();
+    setCallError("");
     const surgery = els.inputSurgery.value.trim();
     if (!surgery) {
-      window.ORClient.showToast("Ingresa la descripción operacional de la cirugía.");
+      setCallError("Ingresa la descripción operacional de la cirugía.");
       return;
     }
 
@@ -416,15 +452,19 @@
       });
       if (error) throw error;
 
+      if (realtimeSub) await realtimeSub.refresh();
+
       if (data && data.action === "escalated") {
         window.ORClient.showToast(
-          window.ORClient.formatCallOrdinal(data.call_level) + " enviado al Cupo " + data.slot
+          window.ORClient.formatCallOrdinal(data.call_level) + " enviado al N° " + data.slot
         );
       } else if (data && data.action === "called") {
-        window.ORClient.showToast("Primer llamado enviado al Cupo " + data.slot);
+        window.ORClient.showToast("Primer llamado enviado al N° " + data.slot);
       }
     } catch (err) {
-      window.ORClient.showToast(err.message || "Error al emitir llamado");
+      const msg = err.message || "Error al emitir llamado";
+      setCallError(msg);
+      window.ORClient.showToast(msg);
     } finally {
       renderDashboard();
     }

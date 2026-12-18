@@ -155,21 +155,26 @@
           <!-- Consola de llamado dinámico -->
           <div class="call-console">
             <div class="suggest-strip">
-              <div>
-                <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
-                <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
+              <div class="suggest-left">
+                <div id="admin-suggest-big-badge" class="admin-suggest-big-badge">N° 1</div>
+                <div>
+                  <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
+                  <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
+                </div>
               </div>
               <div class="row-actions">
                 <label for="pointer-select" class="helper-text">Puntero:</label>
                 <select id="pointer-select" class="select select-compact" aria-label="Puntero round-robin">
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                  <option value="5">5</option>
+                  <option value="1">N° 1</option>
+                  <option value="2">N° 2</option>
+                  <option value="3">N° 3</option>
+                  <option value="4">N° 4</option>
+                  <option value="5">N° 5</option>
                 </select>
               </div>
             </div>
+
+            <div id="admin-call-error" class="alert-box alert-error hidden" role="alert"></div>
 
             <form id="call-form" class="call-form-row" autocomplete="off">
               <div class="field">
