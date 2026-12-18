@@ -78,6 +78,7 @@
     els.urgentSurgery = document.getElementById("urgent-surgery");
     els.btnUrgentGoingUp = document.getElementById("btn-urgent-going-up");
 
+    els.mySlotBigBadge = document.getElementById("my-slot-big-badge");
     els.mySlotHeading = document.getElementById("my-slot-heading");
     els.myStatusSub = document.getElementById("my-status-sub");
     els.myStatusBadge = document.getElementById("my-status-badge");
@@ -179,7 +180,11 @@
 
     // 1. Encabezado de perfil
     const slotLabel = mySlot === 6 ? "N° 6 (SOS)" : "N° " + mySlot;
-    els.mySlotHeading.textContent = (myRow && myRow.tech_name ? myRow.tech_name : myName) + " — " + slotLabel;
+    if (els.mySlotBigBadge) {
+      els.mySlotBigBadge.textContent = mySlot === 6 ? "SOS" : "N° " + mySlot;
+      els.mySlotBigBadge.classList.toggle("is-sos", mySlot === 6);
+    }
+    els.mySlotHeading.textContent = (myRow && myRow.tech_name) || myName || slotLabel;
     els.myStatusSub.textContent =
       myRow && myRow.surgery ? "Cirugía asignada: " + myRow.surgery : "Sin cirugía asignada";
 

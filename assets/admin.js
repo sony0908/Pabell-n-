@@ -220,8 +220,14 @@
 
       const tdSlot = el("td");
       const slotWrap = el("div", "row-actions");
-      slotWrap.appendChild(el("strong", "", isSos ? "6 (SOS)" : String(slotNum)));
-      if (!activeCall && suggestedSlot === slotNum) {
+      const isNext = !activeCall && suggestedSlot === slotNum;
+      const pillClass = isSos
+        ? "admin-slot-pill is-sos"
+        : isNext
+        ? "admin-slot-pill is-next"
+        : "admin-slot-pill";
+      slotWrap.appendChild(el("span", pillClass, isSos ? "N° 6 SOS" : "N° " + slotNum));
+      if (isNext) {
         slotWrap.appendChild(el("span", "badge badge-next", "Próximo"));
       }
       tdSlot.appendChild(slotWrap);

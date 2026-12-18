@@ -871,6 +871,33 @@ mark {
   font-style: italic;
 }
 
+.admin-slot-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 2px solid var(--accent2);
+  color: var(--accent2);
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-slot-pill.is-next {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111827;
+}
+
+.admin-slot-pill.is-sos {
+  background: var(--sos-bg);
+  border-color: var(--sos-fg);
+  color: var(--sos-fg);
+}
+
 /* Badges */
 .badge {
   display: inline-flex;
