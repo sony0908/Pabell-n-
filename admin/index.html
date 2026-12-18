@@ -145,6 +145,8 @@
             </div>
             <div class="row-actions">
               <button id="btn-back-anexos" type="button" class="btn btn-secondary btn-sm">← Volver a Anexos</button>
+              <button id="btn-open-audit" type="button" class="btn btn-secondary btn-sm">📋 Registros</button>
+              <button id="btn-open-pin" type="button" class="btn btn-secondary btn-sm">🔑 Cambiar PIN</button>
               <button id="btn-open-handoff" type="button" class="btn btn-info btn-sm">Relevar</button>
               <button id="btn-open-reset" type="button" class="btn btn-danger btn-sm">Reiniciar turno</button>
             </div>
@@ -194,13 +196,13 @@
             <p id="active-call-hint" class="helper-text"></p>
           </div>
 
-          <!-- Tabla en vivo 1–6 -->
+          <!-- Tabla en vivo 1–6 (solo Admin asigna nombres a cada N°) -->
           <div class="queue-table-wrap">
             <table class="queue-table">
               <thead>
                 <tr>
-                  <th>Cupo</th>
-                  <th>Tecnólogo</th>
+                  <th>N°</th>
+                  <th>Tecnólogo (asignado por Admin)</th>
                   <th>Estado</th>
                   <th>Cirugía asignada</th>
                   <th>Almuerzo</th>
@@ -247,7 +249,7 @@
       <div>
         <h3 id="reset-title" class="panel-title">Reiniciar turno</h3>
         <p class="panel-caption">
-          Todos los cupos volverán a Libre, se limpiarán las cirugías y el puntero volverá al Cupo 1.
+          Todos los N° volverán a Libre, se limpiarán las cirugías y el puntero volverá al N° 1.
         </p>
       </div>
       <label class="row-actions">
@@ -257,6 +259,45 @@
       <div class="modal-footer">
         <button id="btn-reset-cancel" type="button" class="btn btn-secondary">Cancelar</button>
         <button id="btn-reset-confirm" type="button" class="btn btn-danger">Confirmar reinicio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cambiar PIN -->
+  <div id="pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+    <div class="modal-card">
+      <div>
+        <h3 id="pin-modal-title" class="panel-title">🔑 Cambiar PIN de turno</h3>
+        <p class="panel-caption">
+          Define un nuevo PIN numérico (4 a 8 dígitos). Se guarda cifrado en Supabase y reemplaza el anterior de inmediato.
+        </p>
+      </div>
+      <form id="pin-form" class="form-stack" autocomplete="off">
+        <div class="field">
+          <label for="input-new-pin">Nuevo PIN (4–8 dígitos)</label>
+          <input id="input-new-pin" class="input" type="password" inputmode="numeric" minlength="4" maxlength="8" pattern="[0-9]{4,8}" placeholder="Ej. 4829" required>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-pin-cancel" type="button" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-pin-save" type="submit" class="btn btn-primary">Guardar PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Registros de Auditoría -->
+  <div id="audit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="panel-header">
+        <div>
+          <h3 id="audit-modal-title" class="panel-title">📋 Registros operacionales</h3>
+          <p class="panel-caption">Últimos 50 eventos (llamados, confirmaciones, relevos, asignaciones y cambios de PIN).</p>
+        </div>
+        <button id="btn-audit-refresh" type="button" class="btn btn-secondary btn-sm">Actualizar</button>
+      </div>
+      <div id="audit-list" class="audit-list"></div>
+      <div class="modal-footer">
+        <button id="btn-audit-close" type="button" class="btn btn-primary">Cerrar</button>
       </div>
     </div>
   </div>

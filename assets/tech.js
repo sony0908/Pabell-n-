@@ -270,12 +270,11 @@
     setLoginError("");
 
     const pin = els.inputPin.value.trim();
-    const name = els.inputName.value.trim();
     const slot = Number(els.selectSlot.value);
     const lunch = els.selectInitialLunch.value || null;
 
-    if (!pin || !name) {
-      setLoginError("Completa el PIN y tu nombre.");
+    if (!pin) {
+      setLoginError("Ingresa el PIN de acceso.");
       return;
     }
 
@@ -284,20 +283,20 @@
 
     try {
       await ensureAnonymousSession();
-      const { error } = await client.rpc("rpc_register_tech", {
+      const { data, error } = await client.rpc("rpc_register_tech", {
         p_pin: pin,
-        p_name: name,
+        p_name: null,
         p_slot: slot,
         p_lunch_group: lunch
       });
 
       if (error) {
-        throw new Error(error.message || "No se pudo registrar el cupo.");
+        throw new Error(error.message || "No se pudo ingresar al N° seleccionado.");
       }
 
       mySlot = slot;
-      myName = name;
-      saveLocalProfile(slot, name);
+      myName = (data && data.tech_name) || "";
+      saveLocalProfile(slot, myName);
       els.inputPin.value = "";
       enterBoardView();
       window.ORClient.showToast("Conectado al N° " + (slot === 6 ? "6 (SOS)" : slot));
@@ -403,7 +402,6 @@
     els.boardView.classList.add("hidden");
     els.connPill.classList.add("hidden");
     els.loginView.classList.remove("hidden");
-    els.inputName.value = myName;
     els.inputPin.focus();
   }
 

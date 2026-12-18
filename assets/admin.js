@@ -67,6 +67,19 @@
     els.resetClearNames = document.getElementById("reset-clear-names");
     els.btnResetCancel = document.getElementById("btn-reset-cancel");
     els.btnResetConfirm = document.getElementById("btn-reset-confirm");
+
+    els.btnOpenPin = document.getElementById("btn-open-pin");
+    els.pinModal = document.getElementById("pin-modal");
+    els.pinForm = document.getElementById("pin-form");
+    els.inputNewPin = document.getElementById("input-new-pin");
+    els.btnPinCancel = document.getElementById("btn-pin-cancel");
+    els.btnPinSave = document.getElementById("btn-pin-save");
+
+    els.btnOpenAudit = document.getElementById("btn-open-audit");
+    els.auditModal = document.getElementById("audit-modal");
+    els.auditList = document.getElementById("audit-list");
+    els.btnAuditRefresh = document.getElementById("btn-audit-refresh");
+    els.btnAuditClose = document.getElementById("btn-audit-close");
   }
 
   function setSidebarOpen(open) {
@@ -213,11 +226,29 @@
       }
       tdSlot.appendChild(slotWrap);
 
-      const tdName = el(
-        "td",
-        row.tech_name ? "slot-name" : "slot-name is-empty",
-        row.tech_name || "Sin asignar"
-      );
+      const tdName = el("td");
+      const nameWrap = el("div", "name-assign-row");
+      const nameInput = el("input", "input input-inline");
+      nameInput.type = "text";
+      nameInput.maxLength = 60;
+      nameInput.placeholder = "Asignar nombre...";
+      nameInput.value = row.tech_name || "";
+      nameInput.setAttribute("aria-label", "Nombre tecnólogo N° " + slotNum);
+
+      const btnSaveName = el("button", "btn btn-secondary btn-sm", "Guardar");
+      btnSaveName.type = "button";
+      const doAssign = () => assignSlotName(slotNum, nameInput.value);
+      btnSaveName.addEventListener("click", doAssign);
+      nameInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          doAssign();
+        }
+      });
+
+      nameWrap.appendChild(nameInput);
+      nameWrap.appendChild(btnSaveName);
+      tdName.appendChild(nameWrap);
 
       const tdStatus = el("td");
       const badge = el("span", "badge");
@@ -524,6 +555,112 @@
     }
   }
 
+  async function assignSlotName(slot, rawName) {
+    try {
+      const cleanName = String(rawName || "").trim();
+      const { error } = await client.rpc("rpc_admin_assign_slot", {
+        p_slot: slot,
+        p_tech_name: cleanName || null
+      });
+      if (error) throw error;
+      window.ORClient.showToast(
+        cleanName ? "N° " + slot + " asignado a " + cleanName : "N° " + slot + " liberado sin nombre"
+      );
+    } catch (err) {
+      window.ORClient.showToast(err.message || "Error al asignar N°");
+    }
+  }
+
+  async function handlePinSubmit(ev) {
+    ev.preventDefault();
+    const newPin = els.inputNewPin.value.trim();
+    if (!/^[0-9]{4,8}$/.test(newPin)) {
+      window.ORClient.showToast("El PIN debe tener entre 4 y 8 dígitos numéricos.");
+      return;
+    }
+    els.btnPinSave.disabled = true;
+    try {
+      const { error } = await client.rpc("rpc_admin_set_pin", { p_new_pin: newPin });
+      if (error) throw error;
+      els.inputNewPin.value = "";
+      els.pinModal.classList.add("hidden");
+      window.ORClient.showToast("PIN actualizado correctamente");
+    } catch (err) {
+      window.ORClient.showToast(err.message || "Error al cambiar el PIN");
+    } finally {
+      els.btnPinSave.disabled = false;
+    }
+  }
+
+  const AUDIT_LABELS = Object.freeze({
+    assign_slot: "Asignación de N°",
+    tech_login: "Ingreso de tecnólogo",
+    call_1: "1° llamado",
+    call_2: "2° llamado",
+    call_3: "3° llamado",
+    cancel_call: "Llamado cancelado",
+    confirm_going_up: "Confirmó VOY SUBIENDO",
+    mark_down: "Marcó BAJÉ (Libre)",
+    handoff: "Relevo ejecutado",
+    update_lunch: "Cambio de almuerzo",
+    set_pointer: "Puntero movido",
+    reset_shift: "Reinicio de turno",
+    change_pin: "Cambio de PIN"
+  });
+
+  async function loadAuditLog() {
+    const { el, clearNode } = window.ORClient;
+    clearNode(els.auditList);
+    els.auditList.appendChild(el("div", "helper-text", "Cargando registros..."));
+
+    try {
+      const { data, error } = await client
+        .from("or_audit_log")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (error) throw error;
+      clearNode(els.auditList);
+
+      if (!data || data.length === 0) {
+        els.auditList.appendChild(el("div", "helper-text", "Sin registros operacionales todavía."));
+        return;
+      }
+
+      data.forEach((entry) => {
+        const item = el("div", entry.actor_role === "admin" ? "audit-item is-admin" : "audit-item");
+        const top = el("div", "audit-top");
+
+        const actionLabel = AUDIT_LABELS[entry.action] || entry.action;
+        const slotTag = entry.slot ? " · N° " + entry.slot : "";
+        top.appendChild(el("span", "", actionLabel + slotTag));
+
+        const timeStr = entry.created_at
+          ? new Date(entry.created_at).toLocaleString("es-CL", {
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit"
+            })
+          : "";
+        top.appendChild(el("span", "audit-time", timeStr));
+
+        const who = entry.actor_label ? entry.actor_label + " — " : "";
+        const detail = el("div", "audit-detail", who + (entry.detail || ""));
+
+        item.appendChild(top);
+        item.appendChild(detail);
+        els.auditList.appendChild(item);
+      });
+    } catch (err) {
+      clearNode(els.auditList);
+      els.auditList.appendChild(
+        el("div", "alert-box alert-error", "No se pudieron cargar los registros: " + (err.message || ""))
+      );
+    }
+  }
+
   async function tryRestoreAdminSession() {
     try {
       const { data } = await client.auth.getSession();
@@ -587,6 +724,21 @@
     els.btnOpenReset.addEventListener("click", () => els.resetModal.classList.remove("hidden"));
     els.btnResetCancel.addEventListener("click", () => els.resetModal.classList.add("hidden"));
     els.btnResetConfirm.addEventListener("click", confirmResetShift);
+
+    els.btnOpenPin.addEventListener("click", () => {
+      els.inputNewPin.value = "";
+      els.pinModal.classList.remove("hidden");
+      els.inputNewPin.focus();
+    });
+    els.btnPinCancel.addEventListener("click", () => els.pinModal.classList.add("hidden"));
+    els.pinForm.addEventListener("submit", handlePinSubmit);
+
+    els.btnOpenAudit.addEventListener("click", () => {
+      els.auditModal.classList.remove("hidden");
+      loadAuditLog();
+    });
+    els.btnAuditRefresh.addEventListener("click", loadAuditLog);
+    els.btnAuditClose.addEventListener("click", () => els.auditModal.classList.add("hidden"));
 
     tryRestoreAdminSession();
   }
