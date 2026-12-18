@@ -132,35 +132,41 @@
   /**
    * Suscripción Realtime a or_slots y or_state con JWT explícito, reconexión y resincronización periódica.
    */
-  function subscribeRealtime(client, { onSync, onStatusChange }) {
+  function subscribeRealtime(client, { onSync, onStatusChange, onSessionLost }) {
     let channel = null;
     let retryTimer = null;
     let pollTimer = null;
     let destroyed = false;
 
     const triggerSync = async () => {
+      if (destroyed) return;
       try {
         const data = await fetchBoardState(client);
+        onStatusChange(true);
         onSync(data);
-      } catch (_err) {
+      } catch (err) {
+        if (err && err.code === "PGRST116" && typeof onSessionLost === "function") {
+          onSessionLost();
+          return;
+        }
         onStatusChange(false);
       }
     };
 
     const scheduleReconnect = () => {
       if (destroyed || retryTimer) return;
-      onStatusChange(false);
       retryTimer = global.setTimeout(() => {
         retryTimer = null;
         if (!destroyed) connect();
-      }, 3000);
+      }, 10000);
     };
 
     const connect = async () => {
       if (destroyed) return;
       if (channel) {
-        client.removeChannel(channel);
+        const old = channel;
         channel = null;
+        client.removeChannel(old);
       }
 
       try {
@@ -174,7 +180,7 @@
 
       if (destroyed) return;
 
-      channel = client
+      const myChannel = client
         .channel("pabellon-realtime-" + Date.now())
         .on(
           "postgres_changes",
@@ -189,22 +195,26 @@
           () => {
             triggerSync();
           }
-        )
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            onStatusChange(true);
-            triggerSync();
-          } else if (
-            status === "CHANNEL_ERROR" ||
-            status === "TIMED_OUT" ||
-            status === "CLOSED"
-          ) {
-            scheduleReconnect();
-          }
-        });
+        );
+
+      channel = myChannel;
+
+      myChannel.subscribe((status) => {
+        if (destroyed || myChannel !== channel) return;
+        if (status === "SUBSCRIBED") {
+          triggerSync();
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          scheduleReconnect();
+        }
+      });
     };
 
     const handleOnline = () => {
+      triggerSync();
       connect();
     };
     const handleOffline = () => {
@@ -220,12 +230,13 @@
     global.addEventListener("offline", handleOffline);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    // Respaldo periódico cada 5s por si el Wi-Fi/celular suspende el WebSocket
+    // Sincronización inicial inmediata + respaldo cada 3s (inmune a firewalls que cierran WebSockets)
+    triggerSync();
     pollTimer = global.setInterval(() => {
       if (!destroyed && document.visibilityState === "visible") {
         triggerSync();
       }
-    }, 5000);
+    }, 3000);
 
     connect();
 
@@ -238,7 +249,11 @@
         global.removeEventListener("online", handleOnline);
         global.removeEventListener("offline", handleOffline);
         document.removeEventListener("visibilitychange", handleVisibility);
-        if (channel) client.removeChannel(channel);
+        if (channel) {
+          const old = channel;
+          channel = null;
+          client.removeChannel(old);
+        }
       }
     };
   }

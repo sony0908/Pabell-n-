@@ -167,6 +167,10 @@
       },
       onStatusChange: (isOnline) => {
         window.ORClient.updateConnectionPill(els.connPill, els.connText, isOnline);
+      },
+      onSessionLost: () => {
+        handleSwitchSlot();
+        setLoginError("Tu sesión de turno fue reiniciada o venció. Vuelve a ingresar con el PIN.");
       }
     });
   }
