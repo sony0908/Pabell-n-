@@ -139,7 +139,7 @@
     const suggested = boardState ? computeSuggestedSlot(boardSlots, boardState.next_pointer) : null;
 
     // 1. Encabezado de perfil
-    const slotLabel = mySlot === 6 ? "Cupo 6 (SOS)" : "Cupo " + mySlot;
+    const slotLabel = mySlot === 6 ? "N° 6 (SOS)" : "N° " + mySlot;
     els.mySlotHeading.textContent = (myRow && myRow.tech_name ? myRow.tech_name : myName) + " — " + slotLabel;
     els.myStatusSub.textContent =
       myRow && myRow.surgery ? "Cirugía asignada: " + myRow.surgery : "Sin cirugía asignada";
@@ -189,12 +189,12 @@
     // 4. Encabezado de puntero
     if (boardState) {
       if (suggested === 6) {
-        els.queuePointerCaption.textContent = "Cupos 1–5 ocupados · Próximo sugerido: Cupo 6 (SOS)";
+        els.queuePointerCaption.textContent = "N° 1–5 ocupados · Próximo sugerido: N° 6 (SOS)";
       } else if (suggested) {
         els.queuePointerCaption.textContent =
-          "Puntero de turno: Cupo " + boardState.next_pointer + " · Próximo libre: Cupo " + suggested;
+          "Puntero de turno: N° " + boardState.next_pointer + " · Próximo libre: N° " + suggested;
       } else {
-        els.queuePointerCaption.textContent = "Todos los cupos (1–6) están ocupados actualmente.";
+        els.queuePointerCaption.textContent = "Todos los N° (1–6) están ocupados actualmente.";
       }
     }
 
@@ -210,7 +210,7 @@
       if (row.status === "llamado") item.classList.add("is-llamado");
       if (isSos) item.classList.add("is-sos");
 
-      const numBadge = el("div", "slot-num", isSos ? "SOS" : String(slotNum));
+      const numBadge = el("div", "slot-num", isSos ? "SOS" : "N° " + slotNum);
       const main = el("div", "slot-main");
 
       const topLine = el("div", "slot-top-line");
@@ -225,7 +225,7 @@
         topLine.appendChild(el("span", "badge badge-next", "Tú"));
       }
       if (isSos) {
-        topLine.appendChild(el("span", "badge badge-sos", "Cupo 6 · SOS"));
+        topLine.appendChild(el("span", "badge badge-sos", "N° 6 · SOS"));
       }
       if (suggested === slotNum && row.status === "libre") {
         topLine.appendChild(el("span", "badge badge-next", "Próximo"));
@@ -298,12 +298,12 @@
       saveLocalProfile(slot, name);
       els.inputPin.value = "";
       enterBoardView();
-      window.ORClient.showToast("Conectado al Cupo " + (slot === 6 ? "6 (SOS)" : slot));
+      window.ORClient.showToast("Conectado al N° " + (slot === 6 ? "6 (SOS)" : slot));
     } catch (err) {
       setLoginError(err.message || "Error al ingresar.");
     } finally {
       els.btnLoginSubmit.disabled = false;
-      els.btnLoginSubmit.textContent = "Ingresar al turno";
+      els.btnLoginSubmit.textContent = "Ingresar";
     }
   }
 
@@ -338,7 +338,7 @@
 
     candidates.forEach((s) => {
       const label =
-        "Cupo " +
+        "N° " +
         s.slot +
         (s.slot === 6 ? " (SOS)" : "") +
         " — " +

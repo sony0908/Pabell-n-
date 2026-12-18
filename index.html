@@ -3,19 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Rotación en tiempo real de Tecnólogos Médicos de Pabellón.">
-  <title>Pabellón — Rotación de Tecnólogos</title>
+  <meta name="description" content="Rotación en tiempo real de Pabellón.">
+  <title>Rotación Pabellón</title>
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-brand">
-        <div class="brand-mark" aria-hidden="true">TM</div>
-        <div>
-          <h1 class="brand-title">Rotación Pabellón</h1>
-          <p class="brand-subtitle">Vista Tecnólogos</p>
-        </div>
+        <svg class="trefoil-sm" viewBox="0 0 512 512" aria-hidden="true">
+          <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+          <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+          <g fill="#111827">
+            <path id="bladeTop" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+            <use href="#bladeTop" transform="rotate(120 256 256)"></use>
+            <use href="#bladeTop" transform="rotate(240 256 256)"></use>
+          </g>
+          <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+        </svg>
+        <h1 class="brand-title">Rotación <span>Pabellón</span></h1>
       </div>
       <div class="topbar-right">
         <div id="conn-pill" class="conn-pill is-offline hidden" aria-live="polite">
@@ -27,79 +33,86 @@
   </header>
 
   <main class="container-mobile">
-    <!-- Aviso si aún no se configura config.js -->
     <section id="config-warning" class="alert-box alert-warn hidden" role="alert">
-      Configura <strong>SUPABASE_URL</strong> y <strong>SUPABASE_ANON_KEY</strong> en <code>config.js</code> antes de usar la aplicación.
+      Configura SUPABASE_URL y SUPABASE_ANON_KEY en config.js antes de usar la aplicación.
     </section>
 
-    <!-- Vista 1: Ingreso rápido (PIN + Nombre + Cupo) -->
-    <section id="login-view" class="card auth-card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Ingreso al turno</h2>
-          <p class="card-caption">Ingresa el PIN de turno, tu nombre y el cupo asignado.</p>
-        </div>
+    <!-- Vista 1: Ingreso rápido con símbolo vibrante -->
+    <section id="login-view" class="form-stack">
+      <div class="hero-mobile">
+        <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
+          <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+          <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+          <g fill="#111827">
+            <path id="bladeMain" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+            <use href="#bladeMain" transform="rotate(120 256 256)"></use>
+            <use href="#bladeMain" transform="rotate(240 256 256)"></use>
+          </g>
+          <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+        </svg>
       </div>
 
-      <div id="login-error" class="alert-box alert-error hidden" role="alert"></div>
+      <div class="card auth-card">
+        <div id="login-error" class="alert-box alert-error hidden" role="alert"></div>
 
-      <form id="tech-login-form" class="form-stack" autocomplete="off">
-        <div class="field">
-          <label for="input-pin">PIN de acceso</label>
-          <input
-            id="input-pin"
-            class="input input-pin"
-            type="password"
-            inputmode="numeric"
-            maxlength="8"
-            placeholder="••••"
-            required
-          >
-        </div>
-
-        <div class="field">
-          <label for="input-name">Tu nombre</label>
-          <input
-            id="input-name"
-            class="input"
-            type="text"
-            maxlength="60"
-            placeholder="Ej. Camila Rojas"
-            required
-          >
-        </div>
-
-        <div class="form-row">
+        <form id="tech-login-form" class="form-stack" autocomplete="off">
           <div class="field">
-            <label for="select-slot">Cupo (1–6)</label>
-            <select id="select-slot" class="select" required>
-              <option value="1">Cupo 1</option>
-              <option value="2">Cupo 2</option>
-              <option value="3">Cupo 3</option>
-              <option value="4">Cupo 4</option>
-              <option value="5">Cupo 5</option>
-              <option value="6">Cupo 6 (SOS)</option>
-            </select>
+            <label for="input-pin">PIN de acceso</label>
+            <input
+              id="input-pin"
+              class="input input-pin"
+              type="password"
+              inputmode="numeric"
+              maxlength="8"
+              placeholder="••••"
+              required
+            >
           </div>
 
           <div class="field">
-            <label for="select-initial-lunch">Almuerzo</label>
-            <select id="select-initial-lunch" class="select">
-              <option value="">Sin definir</option>
-              <option value="12:30">12:30 (Primeros)</option>
-              <option value="13:30">13:30 (Segundos)</option>
-              <option value="14:30">14:30 (Terceros)</option>
-            </select>
+            <label for="input-name">Tu nombre</label>
+            <input
+              id="input-name"
+              class="input"
+              type="text"
+              maxlength="60"
+              placeholder="Ej. Camila Rojas"
+              required
+            >
           </div>
-        </div>
 
-        <button id="btn-login-submit" type="submit" class="btn btn-primary btn-lg btn-block">
-          Ingresar al turno
-        </button>
-      </form>
+          <div class="form-row">
+            <div class="field">
+              <label for="select-slot">N° (1–6)</label>
+              <select id="select-slot" class="select" required>
+                <option value="1">N° 1</option>
+                <option value="2">N° 2</option>
+                <option value="3">N° 3</option>
+                <option value="4">N° 4</option>
+                <option value="5">N° 5</option>
+                <option value="6">N° 6 (SOS)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="select-initial-lunch">Almuerzo</label>
+              <select id="select-initial-lunch" class="select">
+                <option value="">Sin definir</option>
+                <option value="12:30">12:30 (Primeros)</option>
+                <option value="13:30">13:30 (Segundos)</option>
+                <option value="14:30">14:30 (Terceros)</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-login-submit" type="submit" class="btn btn-primary btn-lg btn-block">
+            Ingresar
+          </button>
+        </form>
+      </div>
     </section>
 
-    <!-- Vista 2: Tablero en tiempo real del Tecnólogo -->
+    <!-- Vista 2: Tablero en tiempo real -->
     <div id="board-view" class="form-stack hidden">
       <!-- Banner de alerta urgente (1°, 2° o 3° llamado) -->
       <section id="urgent-banner" class="call-urgent-banner hidden" role="alert" aria-live="assertive">
@@ -118,11 +131,11 @@
         </div>
         <div class="topbar-right">
           <button id="btn-test-sound" type="button" class="btn btn-secondary btn-sm">Probar audio</button>
-          <button id="btn-switch-slot" type="button" class="btn btn-ghost btn-sm">Cambiar cupo</button>
+          <button id="btn-switch-slot" type="button" class="btn btn-ghost btn-sm">Cambiar N°</button>
         </div>
       </section>
 
-      <!-- Acciones principales del tecnólogo -->
+      <!-- Acciones principales -->
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Mis acciones</h2>
@@ -152,7 +165,7 @@
         </div>
       </section>
 
-      <!-- Lista ordenada en vivo (Cupos 1–6) -->
+      <!-- Lista ordenada en vivo (N° 1–6) -->
       <section class="card">
         <div class="card-header">
           <div>
@@ -171,7 +184,7 @@
       <div>
         <h3 id="handoff-title" class="card-title">Relevar a un colega</h3>
         <p class="card-caption">
-          El colega pasará a <strong>Libre</strong> y tú heredarás su cirugía en pabellón sin mover el puntero de turno.
+          El colega pasará a Libre y tú heredarás su cirugía en pabellón sin mover el puntero de turno.
         </p>
       </div>
 
