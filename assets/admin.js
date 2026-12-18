@@ -150,19 +150,12 @@
 
     // 1. Consola de llamado dinámico (1° -> 2° -> 3° llamado)
     els.btnDynamicCall.className = "btn btn-lg";
-    if (els.suggestBigBadge) {
-      els.suggestBigBadge.className = "admin-suggest-big-badge";
-    }
     if (activeCall) {
       const slotLabel = activeCall.slot === 6 ? "N° 6 (SOS)" : "N° " + activeCall.slot;
       const techLabel = activeCall.tech_name || "Sin asignar";
-      if (els.suggestBigBadge) {
-        els.suggestBigBadge.textContent = activeCall.slot === 6 ? "SOS" : "N° " + activeCall.slot;
-        els.suggestBigBadge.classList.add("is-alert");
-      }
       els.callModeLabel.textContent = "Llamado activo sin confirmar";
       els.suggestedDisplay.textContent =
-        techLabel + " (" + formatCallOrdinal(activeCall.call_level) + ")";
+        slotLabel + " — " + techLabel + " (" + formatCallOrdinal(activeCall.call_level) + ")";
 
       if (document.activeElement !== els.inputSurgery && activeCall.surgery) {
         els.inputSurgery.value = activeCall.surgery;
@@ -194,35 +187,25 @@
       els.btnCancelActiveCall.classList.add("hidden");
 
       if (suggestedSlot === 6) {
-        if (els.suggestBigBadge) {
-          els.suggestBigBadge.textContent = "SOS";
-          els.suggestBigBadge.classList.add("is-sos");
-        }
         els.suggestedDisplay.textContent =
-          (suggestedRow && suggestedRow.tech_name) || "Sin asignar";
+          "N° 6 (SOS) — " + ((suggestedRow && suggestedRow.tech_name) || "Sin asignar");
         els.btnDynamicCall.classList.add("btn-warning");
         els.btnDynamicCall.textContent = "Primer llamado (SOS)";
         els.btnDynamicCall.disabled = false;
         els.activeCallHint.textContent =
           "N° 1–5 ocupados: se asignará automáticamente el N° 6 (SOS).";
       } else if (suggestedSlot) {
-        if (els.suggestBigBadge) {
-          els.suggestBigBadge.textContent = "N° " + suggestedSlot;
-        }
         els.suggestedDisplay.textContent =
-          (suggestedRow && suggestedRow.tech_name) || "Sin asignar";
+          "N° " + suggestedSlot + " — " + ((suggestedRow && suggestedRow.tech_name) || "Sin asignar");
         els.btnDynamicCall.classList.add("btn-primary");
         els.btnDynamicCall.textContent = "Primer llamado";
         els.btnDynamicCall.disabled = false;
         els.activeCallHint.textContent =
           "Al emitir el Primer llamado, el puntero avanzará automáticamente al siguiente N° (1→2→3→4→5→1).";
       } else {
-        if (els.suggestBigBadge) {
-          els.suggestBigBadge.textContent = "—";
-        }
         els.suggestedDisplay.textContent = "Todos los N° (1–6) ocupados";
         els.btnDynamicCall.classList.add("btn-secondary");
-        els.btnDynamicCall.textContent = "Sin cupos libres";
+        els.btnDynamicCall.textContent = "Sin N° libres";
         els.btnDynamicCall.disabled = true;
         els.activeCallHint.textContent = "Espera a que un tecnólogo marque BAJÉ o ejecuta un relevo.";
       }
@@ -475,7 +458,8 @@
       const { error } = await client.rpc("rpc_admin_cancel_call", { p_slot: slot });
       if (error) throw error;
       els.inputSurgery.value = "";
-      window.ORClient.showToast("Llamado cancelado (Cupo " + slot + " Libre)");
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("Llamado cancelado (N° " + slot + " Libre)");
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al cancelar llamado");
     }
@@ -486,7 +470,8 @@
       const { error } = await client.rpc("rpc_tech_confirm_going_up", { p_slot: slot });
       if (error) throw error;
       els.inputSurgery.value = "";
-      window.ORClient.showToast("Cupo " + slot + " marcado en pabellón");
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("N° " + slot + " marcado en pabellón");
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al confirmar");
     }
@@ -496,7 +481,8 @@
     try {
       const { error } = await client.rpc("rpc_tech_mark_down", { p_slot: slot });
       if (error) throw error;
-      window.ORClient.showToast("Cupo " + slot + " vuelto a Libre");
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("N° " + slot + " vuelto a Libre");
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al marcar Libre");
     }
@@ -509,7 +495,8 @@
         p_lunch_group: lunchGroup
       });
       if (error) throw error;
-      window.ORClient.showToast("Almuerzo actualizado para Cupo " + slot);
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("Almuerzo actualizado para N° " + slot);
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al actualizar almuerzo");
     }
@@ -520,7 +507,8 @@
     try {
       const { error } = await client.rpc("rpc_admin_set_pointer", { p_pointer: ptr });
       if (error) throw error;
-      window.ORClient.showToast("Puntero fijado en Cupo " + ptr);
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("Puntero fijado en N° " + ptr);
     } catch (err) {
       window.ORClient.showToast(err.message || "No se pudo mover el puntero");
     }
@@ -535,13 +523,13 @@
     const free = boardSlots.filter((s) => s.status === "libre");
 
     if (occupied.length === 0 || free.length === 0) {
-      window.ORClient.showToast("Se requiere al menos un cupo en pabellón y un cupo Libre para relevar.");
+      window.ORClient.showToast("Se requiere al menos un N° en pabellón y un N° Libre para relevar.");
       return;
     }
 
     occupied.forEach((s) => {
       const label =
-        "Cupo " +
+        "N° " +
         s.slot +
         (s.slot === 6 ? " (SOS)" : "") +
         " — " +
@@ -554,7 +542,7 @@
 
     free.forEach((s) => {
       const label =
-        "Cupo " + s.slot + (s.slot === 6 ? " (SOS)" : "") + " — " + (s.tech_name || "Sin asignar");
+        "N° " + s.slot + (s.slot === 6 ? " (SOS)" : "") + " — " + (s.tech_name || "Sin asignar");
       const opt = el("option", "", label);
       opt.value = String(s.slot);
       els.handoffTo.appendChild(opt);
@@ -576,7 +564,8 @@
       });
       if (error) throw error;
       els.handoffModal.classList.add("hidden");
-      window.ORClient.showToast("Relevo ejecutado: Cupo " + toSlot + " relevó a Cupo " + fromSlot);
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("Relevo ejecutado: N° " + toSlot + " relevó a N° " + fromSlot);
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al ejecutar relevo");
     } finally {
@@ -593,6 +582,7 @@
       if (error) throw error;
       els.inputSurgery.value = "";
       els.resetModal.classList.add("hidden");
+      if (realtimeSub) await realtimeSub.refresh();
       window.ORClient.showToast("Turno reiniciado correctamente");
     } catch (err) {
       window.ORClient.showToast(err.message || "Error al reiniciar turno");
@@ -609,6 +599,7 @@
         p_tech_name: cleanName || null
       });
       if (error) throw error;
+      if (realtimeSub) await realtimeSub.refresh();
       window.ORClient.showToast(
         cleanName ? "N° " + slot + " asignado a " + cleanName : "N° " + slot + " liberado sin nombre"
       );

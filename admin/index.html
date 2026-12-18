@@ -141,7 +141,7 @@
           <div class="panel-header">
             <div>
               <h2 class="panel-title">⚡ Gestión de Pabellón en Tiempo Real</h2>
-              <p class="panel-caption">Cupos 1–5 (regulares) + Cupo 6 (SOS). El puntero avanza al emitir el Primer llamado.</p>
+              <p class="panel-caption">N° 1–5 (regulares) + N° 6 (SOS). El puntero avanza al emitir el Primer llamado.</p>
             </div>
             <div class="row-actions">
               <button id="btn-back-anexos" type="button" class="btn btn-secondary btn-sm">← Volver a Anexos</button>
@@ -155,16 +155,13 @@
           <!-- Consola de llamado dinámico -->
           <div class="call-console">
             <div class="suggest-strip">
-              <div class="suggest-left">
-                <div id="admin-suggest-big-badge" class="admin-suggest-big-badge">N° 1</div>
-                <div>
-                  <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
-                  <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
-                </div>
+              <div>
+                <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
+                <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
               </div>
-              <div class="row-actions">
-                <label for="pointer-select" class="helper-text">Puntero:</label>
-                <select id="pointer-select" class="select select-compact" aria-label="Puntero round-robin">
+              <div class="pointer-box">
+                <label for="pointer-select" class="pointer-box-label">Puntero</label>
+                <select id="pointer-select" class="select pointer-select-big" aria-label="Selector de N° del puntero">
                   <option value="1">N° 1</option>
                   <option value="2">N° 2</option>
                   <option value="3">N° 3</option>
@@ -201,13 +198,13 @@
             <p id="active-call-hint" class="helper-text"></p>
           </div>
 
-          <!-- Tabla en vivo 1–6 (solo Admin asigna nombres a cada N°) -->
+          <!-- Tabla en vivo 1–6 -->
           <div class="queue-table-wrap">
             <table class="queue-table">
               <thead>
                 <tr>
                   <th>N°</th>
-                  <th>Tecnólogo (asignado por Admin)</th>
+                  <th>Tecnólogo</th>
                   <th>Estado</th>
                   <th>Cirugía asignada</th>
                   <th>Almuerzo</th>
