@@ -1,10 +1,9 @@
 /**
- * Vista Administrador (/admin) — PC.
- * - Auth Email/Password + verificación en tabla public.admin_users.
- * - Monitor en tiempo real (cupos 1–5 regulares + 6 SOS).
- * - Botón dinámico: Primer llamado -> Segundo llamado -> Tercer llamado.
- * - Edición de almuerzos, relevos, ajuste de puntero y reinicio de turno.
- * - Prevención estricta de XSS: únicamente textContent (cero innerHTML).
+ * Vista Administrador (/admin) — Integración Anexos Imagenología + Gestión de Pabellón.
+ * - Auth Email/Password + verificación vía RPC is_admin().
+ * - Menú lateral izquierdo con botón amarillo "Gestión de Pabellón" arriba de las secciones.
+ * - Monitor en tiempo real (cupos 1–5 regulares + 6 SOS), llamados 1°/2°/3°, almuerzos, relevos y reinicio.
+ * - Renderizado seguro exclusivamente con createElement y textContent.
  */
 (function () {
   "use strict";
@@ -13,10 +12,25 @@
   let realtimeSub = null;
   let boardSlots = [];
   let boardState = null;
+  let currentView = "anexos";
 
   const els = {};
 
   function cacheDom() {
+    els.btnMenu = document.getElementById("btnMenu");
+    els.btnBrandHome = document.getElementById("btnBrandHome");
+    els.btnConfig = document.getElementById("btnConfig");
+    els.btnCloseSidebar = document.getElementById("btnCloseSidebar");
+    els.sidebar = document.getElementById("sidebar");
+    els.overlay = document.getElementById("overlay");
+    els.btnNavPabellon = document.getElementById("btnNavPabellon");
+    els.sidePabellonPill = document.getElementById("sidePabellonPill");
+    els.btnNavAnexos = document.getElementById("btnNavAnexos");
+    els.btnBackAnexos = document.getElementById("btn-back-anexos");
+
+    els.viewAnexos = document.getElementById("view-anexos");
+    els.viewPabellon = document.getElementById("view-pabellon");
+
     els.connPill = document.getElementById("conn-pill");
     els.connText = document.getElementById("conn-text");
     els.configWarning = document.getElementById("config-warning");
@@ -55,6 +69,20 @@
     els.btnResetConfirm = document.getElementById("btn-reset-confirm");
   }
 
+  function setSidebarOpen(open) {
+    els.sidebar.classList.toggle("open", open);
+    els.overlay.classList.toggle("open", open);
+  }
+
+  function switchView(viewName) {
+    currentView = viewName === "pabellon" ? "pabellon" : "anexos";
+    els.viewAnexos.classList.toggle("hidden", currentView !== "anexos");
+    els.viewPabellon.classList.toggle("hidden", currentView !== "pabellon");
+    els.btnNavPabellon.classList.toggle("is-active", currentView === "pabellon");
+    setSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   function setLoginError(msg) {
     if (!msg) {
       els.loginError.classList.add("hidden");
@@ -89,6 +117,16 @@
     const suggestedRow = suggestedSlot
       ? boardSlots.find((s) => Number(s.slot) === Number(suggestedSlot))
       : null;
+
+    // Indicador en vivo dentro del botón amarillo "Gestión de Pabellón" del menú lateral
+    if (activeCall) {
+      els.sidePabellonPill.textContent = formatCallOrdinal(activeCall.call_level);
+      els.sidePabellonPill.classList.add("is-alert");
+    } else {
+      const inOrCount = boardSlots.filter((s) => s.status === "en_pabellon").length;
+      els.sidePabellonPill.textContent = inOrCount > 0 ? inOrCount + " en pab." : "En vivo";
+      els.sidePabellonPill.classList.remove("is-alert");
+    }
 
     if (boardState) {
       els.pointerSelect.value = String(boardState.next_pointer);
@@ -157,7 +195,7 @@
       }
     }
 
-    // 2. Tabla en vivo de cupos 1–6 (estrictamente textContent)
+    // 2. Tabla en vivo de cupos 1–6
     clearNode(els.tbody);
     boardSlots.forEach((row) => {
       const slotNum = Number(row.slot);
@@ -167,7 +205,6 @@
       if (row.status === "llamado") tr.classList.add("row-llamado");
       if (isSos) tr.classList.add("row-sos");
 
-      // Columna Cupo
       const tdSlot = el("td");
       const slotWrap = el("div", "row-actions");
       slotWrap.appendChild(el("strong", "", isSos ? "6 (SOS)" : String(slotNum)));
@@ -176,14 +213,12 @@
       }
       tdSlot.appendChild(slotWrap);
 
-      // Columna Tecnólogo
       const tdName = el(
         "td",
         row.tech_name ? "slot-name" : "slot-name is-empty",
         row.tech_name || "Sin asignar"
       );
 
-      // Columna Estado
       const tdStatus = el("td");
       const badge = el("span", "badge");
       if (row.status === "llamado") {
@@ -198,10 +233,8 @@
       }
       tdStatus.appendChild(badge);
 
-      // Columna Cirugía
       const tdSurgery = el("td", "", row.surgery || "—");
 
-      // Columna Almuerzo (editable por Admin para cualquier cupo)
       const tdLunch = el("td");
       const lunchSelect = el("select", "select select-compact");
       lunchSelect.setAttribute("aria-label", "Grupo de almuerzo Cupo " + slotNum);
@@ -219,7 +252,6 @@
       lunchSelect.addEventListener("change", () => updateSlotLunch(slotNum, lunchSelect.value || null));
       tdLunch.appendChild(lunchSelect);
 
-      // Columna Acciones rápidas
       const tdActions = el("td");
       const actionsWrap = el("div", "row-actions");
 
@@ -258,10 +290,14 @@
   function enterDashboard(email) {
     els.loginView.classList.add("hidden");
     els.dashboard.classList.remove("hidden");
+    els.btnMenu.classList.remove("hidden");
+    els.btnConfig.classList.remove("hidden");
     els.connPill.classList.remove("hidden");
     els.adminEmailLabel.textContent = email || "";
     els.adminEmailLabel.classList.remove("hidden");
     els.btnLogout.classList.remove("hidden");
+
+    switchView("anexos");
 
     if (realtimeSub) realtimeSub.destroy();
     realtimeSub = window.ORClient.subscribeRealtime(client, {
@@ -313,8 +349,11 @@
       realtimeSub.destroy();
       realtimeSub = null;
     }
+    setSidebarOpen(false);
     await client.auth.signOut();
     els.dashboard.classList.add("hidden");
+    els.btnMenu.classList.add("hidden");
+    els.btnConfig.classList.add("hidden");
     els.connPill.classList.add("hidden");
     els.adminEmailLabel.classList.add("hidden");
     els.btnLogout.classList.add("hidden");
@@ -425,7 +464,11 @@
 
     occupied.forEach((s) => {
       const label =
-        "Cupo " + s.slot + (s.slot === 6 ? " (SOS)" : "") + " — " + (s.tech_name || "Sin asignar") +
+        "Cupo " +
+        s.slot +
+        (s.slot === 6 ? " (SOS)" : "") +
+        " — " +
+        (s.tech_name || "Sin asignar") +
         (s.surgery ? " (" + s.surgery + ")" : "");
       const opt = el("option", "", label);
       opt.value = String(s.slot);
@@ -497,7 +540,9 @@
   function init() {
     cacheDom();
     if (window.LocalDirectory) {
-      window.LocalDirectory.init();
+      window.LocalDirectory.init({
+        onOpenAnexos: () => switchView("anexos")
+      });
     }
 
     if (!window.ORClient.isConfigured()) {
@@ -508,6 +553,22 @@
 
     client = window.ORClient.createSupabaseClient();
 
+    // Navegación menú lateral
+    els.btnMenu.addEventListener("click", () => setSidebarOpen(!els.sidebar.classList.contains("open")));
+    els.btnCloseSidebar.addEventListener("click", () => setSidebarOpen(false));
+    els.overlay.addEventListener("click", () => setSidebarOpen(false));
+    els.btnNavPabellon.addEventListener("click", () => switchView("pabellon"));
+    els.btnNavAnexos.addEventListener("click", () => switchView("anexos"));
+    els.btnBrandHome.addEventListener("click", () => {
+      if (!els.dashboard.classList.contains("hidden")) switchView("anexos");
+    });
+    els.btnBackAnexos.addEventListener("click", () => switchView("anexos"));
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") setSidebarOpen(false);
+    });
+
+    // Auth y acciones de Pabellón
     els.loginForm.addEventListener("submit", handleAdminLogin);
     els.btnLogout.addEventListener("click", handleLogout);
     els.callForm.addEventListener("submit", handleCallSubmit);

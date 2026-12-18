@@ -3,181 +3,234 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Panel de administración de rotación de Pabellón y directorio telefónico local.">
-  <title>Pabellón — Administración (/admin)</title>
-  <link rel="stylesheet" href="/assets/styles.css">
+  <meta name="description" content="Buscador de Anexos Imagenología y Gestión de Pabellón en tiempo real.">
+  <title>Anexos Imagenología — Gestión de Pabellón (/admin)</title>
+  <link rel="stylesheet" href="/assets/admin-anexos.css">
 </head>
 <body>
+  <!-- Barra superior -->
   <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-brand">
-        <div class="brand-mark" aria-hidden="true">AD</div>
-        <div>
-          <h1 class="brand-title">Coordinación Pabellón</h1>
-          <p class="brand-subtitle">Panel de Administración (PC)</p>
-        </div>
+    <div class="topbar-group">
+      <button class="icon-btn hidden" id="btnMenu" type="button" title="Secciones y Gestión de Pabellón" aria-label="Abrir menú lateral">⋮</button>
+      <button class="topbar-brand-btn" id="btnBrandHome" type="button">
+        Anexos <span>Imagenología</span>
+      </button>
+    </div>
+
+    <div class="topbar-group">
+      <div id="conn-pill" class="conn-pill is-offline hidden" aria-live="polite">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span id="conn-text">Sin conexión — reintentando</span>
       </div>
-      <div class="topbar-right">
-        <div id="conn-pill" class="conn-pill is-offline hidden" aria-live="polite">
-          <span class="conn-dot" aria-hidden="true"></span>
-          <span id="conn-text">Sin conexión — reintentando</span>
-        </div>
-        <span id="admin-email-label" class="helper-text hidden"></span>
-        <button id="btn-admin-logout" type="button" class="btn btn-secondary btn-sm hidden">
-          Cerrar sesión
-        </button>
-      </div>
+      <span id="admin-email-label" class="admin-email-chip hidden"></span>
+      <button class="icon-btn hidden" id="btnConfig" type="button" title="Configuración de anexos" aria-label="Configuración de anexos">⚙️</button>
+      <button id="btn-admin-logout" type="button" class="btn btn-secondary btn-sm hidden">Salir</button>
     </div>
   </header>
 
-  <main class="container-admin">
-    <section id="config-warning" class="alert-box alert-warn hidden" role="alert">
-      Configura <strong>SUPABASE_URL</strong> y <strong>SUPABASE_ANON_KEY</strong> en <code>config.js</code> antes de usar la aplicación.
-    </section>
-
-    <!-- Login de Administrador (Email/Password) -->
-    <section id="admin-login-view" class="card auth-card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Acceso Administrador</h2>
-          <p class="card-caption">Inicia sesión con tu cuenta autorizada de coordinación.</p>
-        </div>
+  <!-- Menú lateral izquierdo -->
+  <div id="overlay"></div>
+  <aside id="sidebar" aria-label="Menú lateral de secciones">
+    <div class="side-head">
+      <div class="side-head-left">
+        <svg class="trefoil-sm" viewBox="0 0 512 512" aria-hidden="true">
+          <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+          <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+          <g fill="#111827">
+            <path id="bladeSide" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+            <use href="#bladeSide" transform="rotate(120 256 256)"></use>
+            <use href="#bladeSide" transform="rotate(240 256 256)"></use>
+          </g>
+          <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+        </svg>
+        <span>SECCIONES</span>
       </div>
+      <button id="btnCloseSidebar" type="button" class="btn btn-ghost btn-sm" aria-label="Cerrar menú">✕</button>
+    </div>
 
-      <div id="admin-login-error" class="alert-box alert-error hidden" role="alert"></div>
+    <div class="side-body">
+      <!-- Gestión de Pabellón ARRIBA de las demás secciones en color amarillo -->
+      <button id="btnNavPabellon" type="button" class="side-pabellon-btn">
+        <span>⚡ Gestión de Pabellón</span>
+        <span id="sidePabellonPill" class="side-pabellon-pill">En vivo</span>
+      </button>
 
-      <form id="admin-login-form" class="form-stack">
-        <div class="field">
-          <label for="admin-email">Correo electrónico</label>
-          <input id="admin-email" class="input" type="email" autocomplete="username" required>
+      <button id="btnNavAnexos" type="button" class="side-anexos-btn">
+        <span>🔍 Buscador de Anexos</span>
+        <span>→</span>
+      </button>
+
+      <hr class="side-divider">
+      <div class="side-section-label">Directorio local por sección</div>
+      <div id="sideSections"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="config-warning" class="auth-wrap hidden">
+      <div class="alert-box alert-warn" role="alert">
+        Configura SUPABASE_URL y SUPABASE_ANON_KEY en config.js antes de usar la aplicación.
+      </div>
+    </div>
+
+    <!-- Login de Administrador -->
+    <section id="admin-login-view" class="auth-wrap">
+      <div class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h1 class="panel-title">Acceso Administrador</h1>
+            <p class="panel-caption">Inicia sesión para usar Anexos Imagenología y Gestión de Pabellón.</p>
+          </div>
         </div>
-        <div class="field">
-          <label for="admin-password">Contraseña</label>
-          <input id="admin-password" class="input" type="password" autocomplete="current-password" required>
-        </div>
-        <button id="btn-admin-login" type="submit" class="btn btn-primary btn-lg btn-block">
-          Ingresar al panel
-        </button>
-      </form>
+
+        <div id="admin-login-error" class="alert-box alert-error hidden" role="alert"></div>
+
+        <form id="admin-login-form" class="form-stack">
+          <div class="field">
+            <label for="admin-email">Correo electrónico</label>
+            <input id="admin-email" class="input" type="email" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="admin-password">Contraseña</label>
+            <input id="admin-password" class="input" type="password" autocomplete="current-password" required>
+          </div>
+          <button id="btn-admin-login" type="submit" class="btn btn-primary btn-lg btn-block">
+            Ingresar al panel
+          </button>
+        </form>
+      </div>
     </section>
 
-    <!-- Panel Principal (2 columnas en PC) -->
-    <div id="admin-dashboard" class="admin-grid hidden">
-      <!-- COLUMNA IZQUIERDA: Monitor de cola + Consola de llamados -->
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Monitor de Cola en Tiempo Real</h2>
-            <p class="card-caption">Cupos 1–5 (regulares) + Cupo 6 (SOS). El puntero avanza al emitir el Primer llamado.</p>
-          </div>
-          <div class="row-actions">
-            <button id="btn-open-handoff" type="button" class="btn btn-info btn-sm">Relevar</button>
-            <button id="btn-open-reset" type="button" class="btn btn-secondary btn-sm">Reiniciar turno</button>
-          </div>
+    <!-- Contenedor autenticado -->
+    <div id="admin-dashboard" class="hidden">
+      <!-- VISTA A: Buscador de Anexos (100% local / offline) -->
+      <section id="view-anexos">
+        <div class="hero">
+          <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
+            <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+            <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+            <g fill="#111827">
+              <path id="bladeMain" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+              <use href="#bladeMain" transform="rotate(120 256 256)"></use>
+              <use href="#bladeMain" transform="rotate(240 256 256)"></use>
+            </g>
+            <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+          </svg>
+          <h1>Anexos <span>Imagenología</span></h1>
+          <p>Busca por servicio, apodo, cama o número (ej: TC, r1, uci 22, 340)</p>
+          <input id="search" type="search" placeholder="Buscar anexo, servicio, cama o apodo..." autocomplete="off">
         </div>
 
-        <!-- Consola de llamado dinámico -->
-        <div class="call-console">
-          <div class="suggest-strip">
-            <div>
-              <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
-              <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
-            </div>
-            <div class="pointer-controls">
-              <label for="pointer-select" class="helper-text">Puntero:</label>
-              <select id="pointer-select" class="select select-compact" aria-label="Puntero round-robin">
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-              </select>
-            </div>
+        <div id="results"></div>
+
+        <!-- Panel ⚙️ Configuración de anexos (100% local) -->
+        <section id="config">
+          <h2>⚙️ Configuración de anexos</h2>
+          <p class="cfg-hint">
+            Edita el nombre, los anexos, las formas de encontrarlo (apodos separados por coma, ej: R1, reanimador) y el
+            rango de camas (ej: 1-12 o 335-348). Los cambios se guardan únicamente en este navegador (nunca se suben a Supabase ni GitHub).
+          </p>
+          <div id="cfgList"></div>
+          <div class="actions">
+            <button id="btnAddSection" type="button" class="btn btn-secondary">➕ Agregar sección</button>
+            <button id="btnSaveConfig" type="button" class="btn btn-primary">💾 Guardar</button>
+            <button id="btnExportJson" type="button" class="btn btn-secondary">⬇️ Exportar JSON</button>
+            <button id="btnImportJson" type="button" class="btn btn-secondary">⬆️ Importar JSON</button>
+            <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+            <button id="btnClearLocal" type="button" class="btn btn-danger">🗑 Vaciar directorio local</button>
           </div>
-
-          <form id="call-form" class="call-form-row" autocomplete="off">
-            <div class="field">
-              <label for="input-surgery">Cirugía / Pabellón (solo texto operacional, sin datos de pacientes)</label>
-              <input
-                id="input-surgery"
-                class="input"
-                type="text"
-                maxlength="120"
-                placeholder="Ej. Pabellón 3 — Colecistectomía laparoscópica"
-                required
-              >
-            </div>
-            <div class="row-actions">
-              <button id="btn-dynamic-call" type="submit" class="btn btn-primary btn-lg">
-                Primer llamado
-              </button>
-              <button id="btn-cancel-active-call" type="button" class="btn btn-secondary btn-lg hidden">
-                Cancelar
-              </button>
-            </div>
-          </form>
-
-          <p id="active-call-hint" class="helper-text"></p>
-        </div>
-
-        <!-- Tabla de cupos 1–6 -->
-        <div class="queue-table-wrap">
-          <table class="queue-table">
-            <thead>
-              <tr>
-                <th>Cupo</th>
-                <th>Tecnólogo</th>
-                <th>Estado</th>
-                <th>Cirugía asignada</th>
-                <th>Almuerzo</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="admin-queue-tbody"></tbody>
-          </table>
-        </div>
+        </section>
       </section>
 
-      <!-- COLUMNA DERECHA: Directorio telefónico 100% local (offline) -->
-      <aside class="card" aria-label="Directorio telefónico local">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Directorio Telefónico</h2>
-            <p class="card-caption">Anexos y teléfonos guardados solo en este equipo.</p>
+      <!-- VISTA B: Gestión de Pabellón en tiempo real -->
+      <section id="view-pabellon" class="pabellon-wrap hidden">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">⚡ Gestión de Pabellón en Tiempo Real</h2>
+              <p class="panel-caption">Cupos 1–5 (regulares) + Cupo 6 (SOS). El puntero avanza al emitir el Primer llamado.</p>
+            </div>
+            <div class="row-actions">
+              <button id="btn-back-anexos" type="button" class="btn btn-secondary btn-sm">← Volver a Anexos</button>
+              <button id="btn-open-handoff" type="button" class="btn btn-info btn-sm">Relevar</button>
+              <button id="btn-open-reset" type="button" class="btn btn-danger btn-sm">Reiniciar turno</button>
+            </div>
           </div>
-          <span class="badge badge-local">100% Local · Offline</span>
-        </div>
 
-        <div class="dir-toolbar">
-          <input
-            id="dir-search"
-            class="input"
-            type="search"
-            placeholder="Buscar nombre, anexo o unidad..."
-            aria-label="Buscar en directorio telefónico local"
-          >
-        </div>
+          <!-- Consola de llamado dinámico -->
+          <div class="call-console">
+            <div class="suggest-strip">
+              <div>
+                <div class="suggest-label" id="call-mode-label">Próximo sugerido (Round-Robin)</div>
+                <div class="suggest-value" id="suggested-tech-display">Calculando...</div>
+              </div>
+              <div class="row-actions">
+                <label for="pointer-select" class="helper-text">Puntero:</label>
+                <select id="pointer-select" class="select select-compact" aria-label="Puntero round-robin">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </div>
+            </div>
 
-        <div class="dir-toolbar">
-          <button id="btn-dir-add" type="button" class="btn btn-primary btn-sm">+ Nuevo contacto</button>
-          <button id="btn-dir-import" type="button" class="btn btn-secondary btn-sm">Importar .json</button>
-          <button id="btn-dir-export" type="button" class="btn btn-secondary btn-sm">Exportar .json</button>
-          <input id="dir-file-input" type="file" accept=".json,application/json" class="hidden">
-        </div>
+            <form id="call-form" class="call-form-row" autocomplete="off">
+              <div class="field">
+                <label for="input-surgery">Cirugía / Pabellón (solo texto operacional, sin datos de pacientes)</label>
+                <input
+                  id="input-surgery"
+                  class="input"
+                  type="text"
+                  maxlength="120"
+                  placeholder="Ej. Pabellón 3 — Colecistectomía laparoscópica"
+                  required
+                >
+              </div>
+              <div class="row-actions">
+                <button id="btn-dynamic-call" type="submit" class="btn btn-primary btn-lg">
+                  Primer llamado
+                </button>
+                <button id="btn-cancel-active-call" type="button" class="btn btn-secondary btn-lg hidden">
+                  Cancelar
+                </button>
+              </div>
+            </form>
 
-        <p id="dir-count-label" class="helper-text"></p>
-        <div id="dir-list" class="dir-list"></div>
-      </aside>
+            <p id="active-call-hint" class="helper-text"></p>
+          </div>
+
+          <!-- Tabla en vivo 1–6 -->
+          <div class="queue-table-wrap">
+            <table class="queue-table">
+              <thead>
+                <tr>
+                  <th>Cupo</th>
+                  <th>Tecnólogo</th>
+                  <th>Estado</th>
+                  <th>Cirugía asignada</th>
+                  <th>Almuerzo</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-queue-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
-  <!-- Modal Relevo (Admin) -->
+  <footer>Guardado local de anexos (100% offline en este navegador) · Pabellón en tiempo real con Supabase</footer>
+
+  <!-- Modal Relevo -->
   <div id="admin-handoff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-handoff-title">
     <div class="modal-card">
       <div>
-        <h3 id="admin-handoff-title" class="card-title">Ejecutar Relevo</h3>
-        <p class="card-caption">
-          El tecnólogo saliente pasa a <strong>Libre</strong> y el entrante hereda <strong>En pabellón</strong> + la cirugía sin mover el puntero.
+        <h3 id="admin-handoff-title" class="panel-title">Ejecutar Relevo</h3>
+        <p class="panel-caption">
+          El tecnólogo saliente pasa a Libre y el entrante hereda En pabellón + la cirugía sin mover el puntero.
         </p>
       </div>
       <div class="field">
@@ -199,9 +252,9 @@
   <div id="reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
     <div class="modal-card">
       <div>
-        <h3 id="reset-title" class="card-title">Reiniciar turno</h3>
-        <p class="card-caption">
-          Todos los cupos volverán a <strong>Libre</strong>, se limpiarán las cirugías y el puntero volverá al <strong>Cupo 1</strong>.
+        <h3 id="reset-title" class="panel-title">Reiniciar turno</h3>
+        <p class="panel-caption">
+          Todos los cupos volverán a Libre, se limpiarán las cirugías y el puntero volverá al Cupo 1.
         </p>
       </div>
       <label class="row-actions">
@@ -212,32 +265,6 @@
         <button id="btn-reset-cancel" type="button" class="btn btn-secondary">Cancelar</button>
         <button id="btn-reset-confirm" type="button" class="btn btn-danger">Confirmar reinicio</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Modal Contacto Local (Directorio Offline) -->
-  <div id="dir-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dir-modal-title">
-    <div class="modal-card">
-      <h3 id="dir-modal-title" class="card-title">Nuevo contacto local</h3>
-      <form id="dir-contact-form" class="form-stack">
-        <input id="dir-contact-id" type="hidden">
-        <div class="field">
-          <label for="dir-name">Nombre / Pabellón</label>
-          <input id="dir-name" class="input" type="text" maxlength="80" required>
-        </div>
-        <div class="field">
-          <label for="dir-phone">Anexo / Teléfono</label>
-          <input id="dir-phone" class="input" type="text" maxlength="40" required>
-        </div>
-        <div class="field">
-          <label for="dir-area">Unidad / Área (opcional)</label>
-          <input id="dir-area" class="input" type="text" maxlength="60" placeholder="Ej. Pabellón Central, Anestesia, Esterilización">
-        </div>
-        <div class="modal-footer">
-          <button id="btn-dir-modal-cancel" type="button" class="btn btn-secondary">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar localmente</button>
-        </div>
-      </form>
     </div>
   </div>
 
