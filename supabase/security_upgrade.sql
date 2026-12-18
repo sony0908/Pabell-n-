@@ -848,6 +848,45 @@ BEGIN
 END;
 $$;
 
+-- Preferir cupos regulares (1..5) asignados por Admin; usar 6 (SOS) si todos los asignados 1..5 están ocupados
+CREATE OR REPLACE FUNCTION public.get_suggested_slot()
+RETURNS SMALLINT
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_pointer SMALLINT;
+  v_candidate SMALLINT;
+  v_row public.or_slots;
+  v_has_assigned BOOLEAN;
+  v_i INTEGER;
+BEGIN
+  SELECT next_pointer INTO v_pointer FROM public.or_state WHERE id = 1;
+  IF v_pointer IS NULL THEN v_pointer := 1; END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.or_slots WHERE slot BETWEEN 1 AND 5 AND tech_name IS NOT NULL
+  ) INTO v_has_assigned;
+
+  FOR v_i IN 0..4 LOOP
+    v_candidate := ((v_pointer - 1 + v_i) % 5) + 1;
+    SELECT * INTO v_row FROM public.or_slots WHERE slot = v_candidate;
+    IF v_row.status = 'libre' AND (NOT v_has_assigned OR v_row.tech_name IS NOT NULL) THEN
+      RETURN v_candidate;
+    END IF;
+  END LOOP;
+
+  SELECT * INTO v_row FROM public.or_slots WHERE slot = 6;
+  IF v_row.status = 'libre' THEN
+    RETURN 6;
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
 -- Permisos de nuevas funciones
 REVOKE ALL ON FUNCTION public.get_my_verified_slot() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.log_or_event(TEXT, TEXT, TEXT, SMALLINT, SMALLINT, TEXT) FROM PUBLIC;
@@ -857,3 +896,6 @@ REVOKE ALL ON FUNCTION public.rpc_admin_set_pin(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_verified_slot() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_assign_slot(SMALLINT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_set_pin(TEXT) TO authenticated;
+
+-- Refrescar caché de esquema de PostgREST automáticamente
+NOTIFY pgrst, 'reload schema';

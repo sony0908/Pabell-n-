@@ -84,11 +84,12 @@
     const bySlot = new Map();
     slots.forEach((s) => bySlot.set(Number(s.slot), s));
     const ptr = Number(nextPointer) >= 1 && Number(nextPointer) <= 5 ? Number(nextPointer) : 1;
+    const hasAssignedRegular = slots.some((s) => Number(s.slot) <= 5 && s.tech_name);
 
     for (let i = 0; i < 5; i += 1) {
       const candidate = ((ptr - 1 + i) % 5) + 1;
       const row = bySlot.get(candidate);
-      if (row && row.status === "libre") {
+      if (row && row.status === "libre" && (!hasAssignedRegular || row.tech_name)) {
         return candidate;
       }
     }
@@ -129,11 +130,12 @@
   }
 
   /**
-   * Suscripción Realtime a or_slots y or_state con resincronización automática.
+   * Suscripción Realtime a or_slots y or_state con JWT explícito, reconexión y resincronización periódica.
    */
   function subscribeRealtime(client, { onSync, onStatusChange }) {
     let channel = null;
     let retryTimer = null;
+    let pollTimer = null;
     let destroyed = false;
 
     const triggerSync = async () => {
@@ -154,12 +156,23 @@
       }, 3000);
     };
 
-    const connect = () => {
+    const connect = async () => {
       if (destroyed) return;
       if (channel) {
         client.removeChannel(channel);
         channel = null;
       }
+
+      try {
+        const { data: sess } = await client.auth.getSession();
+        if (sess && sess.session && sess.session.access_token) {
+          client.realtime.setAuth(sess.session.access_token);
+        }
+      } catch (_err) {
+        // Continuar con la sesión actual
+      }
+
+      if (destroyed) return;
 
       channel = client
         .channel("pabellon-realtime-" + Date.now())
@@ -207,6 +220,13 @@
     global.addEventListener("offline", handleOffline);
     document.addEventListener("visibilitychange", handleVisibility);
 
+    // Respaldo periódico cada 5s por si el Wi-Fi/celular suspende el WebSocket
+    pollTimer = global.setInterval(() => {
+      if (!destroyed && document.visibilityState === "visible") {
+        triggerSync();
+      }
+    }, 5000);
+
     connect();
 
     return {
@@ -214,6 +234,7 @@
       destroy() {
         destroyed = true;
         if (retryTimer) global.clearTimeout(retryTimer);
+        if (pollTimer) global.clearInterval(pollTimer);
         global.removeEventListener("online", handleOnline);
         global.removeEventListener("offline", handleOffline);
         document.removeEventListener("visibilitychange", handleVisibility);

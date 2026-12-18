@@ -17,6 +17,43 @@
   let mySlot = null;
   let myName = "";
   let lastAlertSignature = "";
+  let alertRepeatTimer = null;
+  let alertRepeatLevel = 1;
+
+  function requestNotificationPermission() {
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    } catch (_err) {
+      // Navegador sin soporte de Notification API
+    }
+  }
+
+  function sendBrowserNotification(title, body) {
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body, requireInteraction: true });
+      }
+    } catch (_err) {
+      // Fallback visual + audio permanece activo
+    }
+  }
+
+  function startAlertRepeat(level) {
+    alertRepeatLevel = level || 1;
+    if (alertRepeatTimer) return;
+    alertRepeatTimer = window.setInterval(() => {
+      window.ORClient.playCallAlert(alertRepeatLevel);
+    }, 6000);
+  }
+
+  function stopAlertRepeat() {
+    if (alertRepeatTimer) {
+      window.clearInterval(alertRepeatTimer);
+      alertRepeatTimer = null;
+    }
+  }
 
   // Referencias DOM
   const els = {};
@@ -171,7 +208,7 @@
     // Sincronizar selector de almuerzo propio
     els.myLunchSelect.value = myRow && myRow.lunch_group ? myRow.lunch_group : "";
 
-    // 3. Alerta visual + sonora para 1°, 2° o 3° llamado
+    // 3. Alerta visual + sonora + notificación del navegador para 1°, 2° o 3° llamado
     if (myRow && myRow.status === "llamado") {
       const ord = formatCallOrdinal(myRow.call_level).toUpperCase();
       els.urgentLevel.textContent = ord + " A PABELLÓN — " + slotLabel.toUpperCase();
@@ -182,10 +219,16 @@
       if (sig !== lastAlertSignature) {
         lastAlertSignature = sig;
         window.ORClient.playCallAlert(myRow.call_level);
+        sendBrowserNotification(
+          ord + " A PABELLÓN (" + slotLabel + ")",
+          myRow.surgery || "Cirugía asignada"
+        );
       }
+      startAlertRepeat(myRow.call_level);
     } else {
       els.urgentBanner.classList.add("hidden");
       lastAlertSignature = "";
+      stopAlertRepeat();
     }
 
     // 4. Encabezado de puntero
@@ -393,6 +436,7 @@
   }
 
   function handleSwitchSlot() {
+    stopAlertRepeat();
     if (realtimeSub) {
       realtimeSub.destroy();
       realtimeSub = null;
@@ -439,7 +483,10 @@
     // Desbloquear audio en el primer toque del usuario móvil
     document.addEventListener("pointerdown", () => window.ORClient.unlockAudio(), { once: true });
 
-    els.loginForm.addEventListener("submit", handleLoginSubmit);
+    els.loginForm.addEventListener("submit", (ev) => {
+      requestNotificationPermission();
+      handleLoginSubmit(ev);
+    });
     els.btnGoingUp.addEventListener("click", handleGoingUp);
     els.btnUrgentGoingUp.addEventListener("click", handleGoingUp);
     els.btnMarkDown.addEventListener("click", handleMarkDown);
@@ -450,8 +497,9 @@
     els.btnSwitchSlot.addEventListener("click", handleSwitchSlot);
     els.btnTestSound.addEventListener("click", () => {
       window.ORClient.unlockAudio();
+      requestNotificationPermission();
       window.ORClient.playCallAlert(1);
-      window.ORClient.showToast("Audio de alertas habilitado");
+      window.ORClient.showToast("Audio y alertas habilitados");
     });
 
     tryRestoreVerifiedSession();
