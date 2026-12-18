@@ -558,7 +558,9 @@
     els.btnCloseSidebar.addEventListener("click", () => setSidebarOpen(false));
     els.overlay.addEventListener("click", () => setSidebarOpen(false));
     els.btnNavPabellon.addEventListener("click", () => switchView("pabellon"));
-    els.btnNavAnexos.addEventListener("click", () => switchView("anexos"));
+    if (els.btnNavAnexos) {
+      els.btnNavAnexos.addEventListener("click", () => switchView("anexos"));
+    }
     els.btnBrandHome.addEventListener("click", () => {
       if (!els.dashboard.classList.contains("hidden")) switchView("anexos");
     });

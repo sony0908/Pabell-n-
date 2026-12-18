@@ -1,12 +1,152 @@
 /**
- * Buscador de Anexos 100% Local (Offline) para /admin.
- * - Compatible con el formato JSON de Buscador-de-Anexos (secciones, apodos, rangos de camas y favoritos).
- * - Persistencia exclusiva en localStorage (clave anexos_data_v2).
- * - Cero números hardcodeados en el repositorio y cero envíos a Supabase/GitHub.
+ * Buscador de Anexos Imagenología para /admin.
+ * - Conserva todas las secciones originales (Imagenología, Urgencia Adulto, Urgencia Pediátrica,
+ *   Recuperación, Apoyo, Segundo Piso, Tercer Piso y Cuarto Piso) en el buscador y menú lateral.
+ * - Guardado local en localStorage (anexos_data_v2) + Exportar / Importar JSON.
  * - Renderizado seguro exclusivamente con createElement y textContent.
  */
 (function (global) {
   "use strict";
+
+  const DEFAULT_DATA = [
+    {
+      section: "Imagenología",
+      items: [
+        { name: "Ecografía 3", nums: "221650" },
+        { name: "Eco PED", nums: "221367" },
+        { name: "TC", nums: "221306" },
+        { name: "Procedimientos", nums: "281881" },
+        { name: "Admisión Imágenes", nums: "221382 / 221336" },
+        { name: "Secretaría Imagen", nums: "221395" },
+        { name: "TM jefe", nums: "221597" },
+        { name: "TM Ris-Pacs / Calidad", nums: "221653" },
+        { name: "Radiólogo", nums: "281883" },
+        { name: "TC urgencia Sótano del Río", nums: "262651 / 262466" },
+        { name: "TC Padre Hurtado", nums: "260511 / 9225760509" },
+        { name: "Hospital Luis Tisné", nums: "9225688270" },
+        { name: "Celular de Turno TM", nums: "9 7708 8529" }
+      ]
+    },
+    {
+      section: "Urgencia Adulto",
+      items: [
+        { name: "Reanimador", nums: "281636" },
+        { name: "Sala Verde", nums: "221231" },
+        { name: "Sala Azul / Poli Médico", nums: "221596" },
+        { name: "Sala Blanca", nums: "281625" },
+        { name: "Box reparatorio / OH", nums: "221711" },
+        { name: "Triage", nums: "221860 – 222184 – 221328" },
+        { name: "Box cirugía y Trauma", nums: "221233 – 281657" },
+        { name: "UHT", nums: "221517 / 221507" },
+        { name: "Urgencia Maternidad", nums: "221851 / 221468" },
+        { name: "Médico jefe de turno", nums: "9 2247 2252" }
+      ]
+    },
+    {
+      section: "Urgencia Pediátrica",
+      items: [
+        { name: "Reanimador", nums: "221230" },
+        { name: "Triage", nums: "221364" },
+        { name: "Trauma", nums: "221663 – 221519" },
+        { name: "Hospitalización", nums: "221633" },
+        { name: "Sala tratamiento", nums: "221633" }
+      ]
+    },
+    {
+      section: "Recuperación",
+      items: [
+        { name: "Recuperación Central", nums: "221481", alias: "R1", range: "" },
+        { name: "Recuperación Ambulatoria", nums: "221409", alias: "R2", range: "" },
+        { name: "Recuperación Ginecológica", nums: "221535-221544", alias: "R3", range: "" }
+      ]
+    },
+    {
+      section: "Apoyo",
+      items: [
+        { name: "Toma de muestra", nums: "220615" },
+        { name: "Laboratorio", nums: "221615" },
+        { name: "Salud Mental", nums: "221452" },
+        { name: "UMT", nums: "221290" },
+        { name: "GES Mama", nums: "221872" },
+        { name: "Atención Inmediata", nums: "221483" },
+        { name: "Operaciones", nums: "221509 / 221300" },
+        { name: "Solicitud de ambulancia", nums: "2211345" },
+        { name: "Seguridad Emergencias", nums: "221391" },
+        { name: "CCTV", nums: "221607" },
+        { name: "Aseo", nums: "26119820-26" },
+        { name: "Ropería", nums: "26119837" },
+        { name: "Abastecimiento", nums: "221552" },
+        { name: "Informática", nums: "221550" },
+        { name: "CAU", nums: "221390" },
+        { name: "CAU entrega de alimentos", nums: "221683" },
+        { name: "OIRS hall central", nums: "221299" },
+        { name: "Equipos médicos", nums: "221294" },
+        { name: "Mantención", nums: "221398 / 221392" },
+        { name: "CAIF", nums: "221252" },
+        { name: "Transporte", nums: "221362" },
+        { name: "Endoscopia", nums: "221526" },
+        { name: "Oftalmología", nums: "221718 / 221385 / 221380" },
+        { name: "Hofter", nums: "221717" },
+        { name: "Electroencefalograma", nums: "221242" },
+        { name: "Electrocardiograma", nums: "221717-19" },
+        { name: "Otorrino", nums: "221402" },
+        { name: "Broncoscopia", nums: "221265" },
+        { name: "Neurología", nums: "221298" },
+        { name: "Fibrobroncoscopia", nums: "221708" },
+        { name: "Hospital de día", nums: "221514" },
+        { name: "Hosp. Domiciliaria", nums: "221704" },
+        { name: "Psiquiatría", nums: "221743" },
+        { name: "HELO", nums: "281594" },
+        { name: "PRE ALTA", nums: "221326" }
+      ]
+    },
+    {
+      section: "Segundo Piso",
+      items: [
+        { name: "UCI Pediátrica", nums: "221768 / 221500" },
+        { name: "Intermedio Pediátrico 201 (13-19)", nums: "221409" },
+        { name: "Neonatología", nums: "221403 – 281785" },
+        { name: "Atención Inmediata", nums: "221483" },
+        { name: "UCI Adulto 1-12", nums: "221700 / 221347", range: "1-12" },
+        { name: "UCI Adulto 13-24", nums: "221287 / 221697", range: "13-24" },
+        { name: "Recuperación Central", nums: "221481", alias: "R1" },
+        { name: "Recuperación Ambulatoria", nums: "221409", alias: "R2" },
+        { name: "Recuperación Ginecológica", nums: "221535-221544", alias: "R3" },
+        { name: "Pensionados", nums: "281620" },
+        { name: "Ginecología", nums: "221641" },
+        { name: "Maternidad", nums: "221642" },
+        { name: "Alto Riesgo Obstétrico", nums: "221641" },
+        { name: "Pabellón Maternidad", nums: "221486" },
+        { name: "Pabellón", nums: "221481-221487" },
+        { name: "Pre parto", nums: "221486" },
+        { name: "Puerperio", nums: "221642" }
+      ]
+    },
+    {
+      section: "Tercer Piso",
+      items: [
+        { name: "UCM Pediátrica 300-310", nums: "221771", range: "300-310" },
+        { name: "UCM Adulto 311-317", nums: "221639 / 221769", range: "311-317" },
+        { name: "UMQ 318-324", nums: "221435 / 221638", range: "318-324" },
+        { name: "UMQ 325-334", nums: "221561 / 281615", range: "325-334" },
+        { name: "UMQ Adulto 335-348", nums: "221641", range: "335-348" },
+        { name: "Pensionado 349-355", nums: "281620", range: "349-355" }
+      ]
+    },
+    {
+      section: "Cuarto Piso",
+      items: [
+        { name: "UCM Adulto 400-412", nums: "221724", range: "400-412" },
+        { name: "Sala Médicos 400-412", nums: "281602" },
+        { name: "UTI Adulto 413-416", nums: "", range: "413-416" },
+        { name: "UTI Adulto 417-424", nums: "281583", range: "417-424" },
+        { name: "Sala Médicos UTI", nums: "281611" },
+        { name: "UMQ Adulto 425-432", nums: "221296", range: "425-432" },
+        { name: "UMQ Adulto 433-444", nums: "221433", range: "433-444" },
+        { name: "UMQ Adulto 445-458", nums: "221636-221439-221644", range: "445-458" }
+      ]
+    }
+  ];
 
   const KEY = "anexos_data_v2";
   let data = [];
@@ -26,7 +166,11 @@
     els.btnExportJson = document.getElementById("btnExportJson");
     els.btnImportJson = document.getElementById("btnImportJson");
     els.importFile = document.getElementById("importFile");
-    els.btnClearLocal = document.getElementById("btnClearLocal");
+    els.btnResetDefault = document.getElementById("btnResetDefault");
+  }
+
+  function cloneDefaults() {
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
   }
 
   function normalizeItem(raw) {
@@ -47,7 +191,6 @@
 
   function normalizeDataset(raw) {
     if (!Array.isArray(raw)) return [];
-    // Formato estándar: [{ section: "...", items: [...] }]
     if (raw.length > 0 && raw[0] && Array.isArray(raw[0].items)) {
       return raw
         .map((sec) => ({
@@ -56,7 +199,6 @@
         }))
         .filter((sec) => sec.section);
     }
-    // Compatibilidad con lista plana [{ name, phone, area }]
     const grouped = new Map();
     raw.forEach((entry) => {
       const area = String((entry && (entry.area || entry.unidad || entry.section)) || "General").trim() || "General";
@@ -71,14 +213,17 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) {
-        data = [];
-        return;
+      if (raw) {
+        const parsed = normalizeDataset(JSON.parse(raw));
+        if (parsed.length > 0) {
+          data = parsed;
+          return;
+        }
       }
-      data = normalizeDataset(JSON.parse(raw));
     } catch (_err) {
-      data = [];
+      // Usar valores por defecto
     }
+    data = cloneDefaults();
   }
 
   function persist() {
@@ -155,9 +300,6 @@
     );
   }
 
-  /**
-   * Resaltado seguro con <mark> usando nodos de texto (sin insertar HTML crudo).
-   */
   function appendHighlightedText(parent, text, query) {
     const str = String(text || "");
     if (!query) {
@@ -220,12 +362,6 @@
     const { el, clearNode } = window.ORClient;
     clearNode(els.sideSections);
 
-    if (data.length === 0) {
-      const hint = el("div", "helper-text", "Sin anexos cargados aún. Importa tu archivo anexos.json en ⚙️.");
-      els.sideSections.appendChild(hint);
-      return;
-    }
-
     data.forEach((sec) => {
       const block = el("div", "sec-block");
 
@@ -268,32 +404,6 @@
     const lq = q.toLowerCase();
 
     clearNode(els.results);
-
-    if (data.length === 0) {
-      const empty = el("div", "empty-box");
-      empty.appendChild(
-        el(
-          "div",
-          "",
-          "Tu directorio local de anexos está vacío (por privacidad, ningún teléfono se sube a GitHub ni Supabase)."
-        )
-      );
-      const actions = el("div", "actions");
-      const btnImp = el("button", "btn btn-primary", "⬆️ Importar anexos.json local");
-      btnImp.type = "button";
-      btnImp.addEventListener("click", () => els.importFile.click());
-
-      const btnCfg = el("button", "btn btn-secondary", "⚙️ Agregar anexos manualmente");
-      btnCfg.type = "button";
-      btnCfg.addEventListener("click", () => toggleConfig(true));
-
-      actions.appendChild(btnImp);
-      actions.appendChild(btnCfg);
-      empty.appendChild(actions);
-      els.results.appendChild(empty);
-      renderSidebar();
-      return;
-    }
 
     let found = 0;
     const favCards = [];
@@ -476,7 +586,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    window.ORClient.showToast("Respaldo anexos.json exportado localmente");
+    window.ORClient.showToast("Respaldo anexos.json exportado");
   }
 
   function importJson(ev) {
@@ -502,12 +612,32 @@
         persist();
         if (els.configSection.classList.contains("open")) renderConfig();
         render();
-        window.ORClient.showToast("Directorio importado (100% local)");
+        window.ORClient.showToast("Datos importados correctamente");
       } catch (err) {
         window.ORClient.showToast(err.message || "Archivo JSON inválido");
       }
     };
     reader.readAsText(file, "UTF-8");
+  }
+
+  function resetToDefaults() {
+    if (!global.confirm("¿Restaurar todos los valores originales? Se perderán tus cambios.")) return;
+    const favs = [];
+    data.forEach((sec) =>
+      sec.items.forEach((it) => {
+        if (it.fav) favs.push(it.name);
+      })
+    );
+    data = cloneDefaults();
+    data.forEach((sec) =>
+      sec.items.forEach((it) => {
+        if (favs.includes(it.name)) it.fav = true;
+      })
+    );
+    persist();
+    renderConfig();
+    render();
+    window.ORClient.showToast("Valores originales restaurados");
   }
 
   function init(options) {
@@ -534,19 +664,12 @@
       persist();
       render();
       renderConfig();
-      window.ORClient.showToast("Cambios guardados localmente");
+      window.ORClient.showToast("Cambios guardados");
     });
     els.btnExportJson.addEventListener("click", exportJson);
     els.btnImportJson.addEventListener("click", () => els.importFile.click());
     els.importFile.addEventListener("change", importJson);
-    els.btnClearLocal.addEventListener("click", () => {
-      if (!global.confirm("¿Vaciar todo el directorio local de este navegador?")) return;
-      data = [];
-      persist();
-      renderConfig();
-      render();
-      window.ORClient.showToast("Directorio local vaciado");
-    });
+    els.btnResetDefault.addEventListener("click", resetToDefaults);
   }
 
   global.LocalDirectory = Object.freeze({ init, toggleConfig });

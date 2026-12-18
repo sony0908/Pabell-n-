@@ -55,13 +55,6 @@
         <span id="sidePabellonPill" class="side-pabellon-pill">En vivo</span>
       </button>
 
-      <button id="btnNavAnexos" type="button" class="side-anexos-btn">
-        <span>🔍 Buscador de Anexos</span>
-        <span>→</span>
-      </button>
-
-      <hr class="side-divider">
-      <div class="side-section-label">Directorio local por sección</div>
       <div id="sideSections"></div>
     </div>
   </aside>
@@ -123,12 +116,12 @@
 
         <div id="results"></div>
 
-        <!-- Panel ⚙️ Configuración de anexos (100% local) -->
+        <!-- Panel ⚙️ Configuración de anexos -->
         <section id="config">
           <h2>⚙️ Configuración de anexos</h2>
           <p class="cfg-hint">
             Edita el nombre, los anexos, las formas de encontrarlo (apodos separados por coma, ej: R1, reanimador) y el
-            rango de camas (ej: 1-12 o 335-348). Los cambios se guardan únicamente en este navegador (nunca se suben a Supabase ni GitHub).
+            rango de camas (ej: 1-12 o 335-348). Los cambios se guardan en este navegador.
           </p>
           <div id="cfgList"></div>
           <div class="actions">
@@ -137,7 +130,7 @@
             <button id="btnExportJson" type="button" class="btn btn-secondary">⬇️ Exportar JSON</button>
             <button id="btnImportJson" type="button" class="btn btn-secondary">⬆️ Importar JSON</button>
             <input type="file" id="importFile" accept=".json,application/json" class="hidden">
-            <button id="btnClearLocal" type="button" class="btn btn-danger">🗑 Vaciar directorio local</button>
+            <button id="btnResetDefault" type="button" class="btn btn-danger">♻️ Restaurar valores originales</button>
           </div>
         </section>
       </section>
@@ -222,7 +215,7 @@
     </div>
   </main>
 
-  <footer>Guardado local de anexos (100% offline en este navegador) · Pabellón en tiempo real con Supabase</footer>
+  <footer>Guardado local · Los cambios se conservan en este navegador</footer>
 
   <!-- Modal Relevo -->
   <div id="admin-handoff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-handoff-title">
