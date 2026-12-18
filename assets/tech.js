@@ -108,7 +108,9 @@
     }
     const { data, error } = await client.auth.signInAnonymously();
     if (error) {
-      throw new Error("No se pudo iniciar sesión anónima en Supabase. Verifica que esté habilitada.");
+      throw new Error(
+        "No se pudo iniciar sesión anónima (" + (error.message || "verifica que esté habilitada y guardada en Supabase") + ")."
+      );
     }
     return data.session;
   }
