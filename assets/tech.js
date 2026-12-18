@@ -210,7 +210,7 @@
     els.myStatusBadge = document.getElementById("my-status-badge");
     els.btnEnablePush = document.getElementById("btn-enable-push");
     els.btnTestSound = document.getElementById("btn-test-sound");
-    els.btnSwitchSlot = document.getElementById("btn-switch-slot");
+    els.btnEditName = document.getElementById("btn-edit-name");
 
     els.btnGoingUp = document.getElementById("btn-going-up");
     els.btnMarkDown = document.getElementById("btn-mark-down");
@@ -224,6 +224,12 @@
     els.handoffFromSelect = document.getElementById("handoff-from-select");
     els.btnHandoffCancel = document.getElementById("btn-handoff-cancel");
     els.btnHandoffConfirm = document.getElementById("btn-handoff-confirm");
+
+    els.editNameModal = document.getElementById("edit-name-modal");
+    els.editNameForm = document.getElementById("edit-name-form");
+    els.inputEditName = document.getElementById("input-edit-name");
+    els.btnEditNameCancel = document.getElementById("btn-edit-name-cancel");
+    els.btnEditNameSave = document.getElementById("btn-edit-name-save");
   }
 
   function setLoginError(msg) {
@@ -450,11 +456,12 @@
     setLoginError("");
 
     const pin = els.inputPin.value.trim();
+    const name = els.inputName ? els.inputName.value.trim() : "";
     const slot = Number(els.selectSlot.value);
     const lunch = els.selectInitialLunch.value || null;
 
-    if (!pin) {
-      setLoginError("Ingresa el PIN de acceso.");
+    if (!pin || !name) {
+      setLoginError("Ingresa el PIN y tu nombre.");
       return;
     }
 
@@ -465,7 +472,7 @@
       await ensureAnonymousSession();
       const { data, error } = await client.rpc("rpc_register_tech", {
         p_pin: pin,
-        p_name: null,
+        p_name: name,
         p_slot: slot,
         p_lunch_group: lunch
       });
@@ -475,7 +482,7 @@
       }
 
       mySlot = slot;
-      myName = (data && data.tech_name) || "";
+      myName = (data && data.tech_name) || name;
       saveLocalProfile(slot, myName);
       els.inputPin.value = "";
       enterBoardView();
@@ -572,6 +579,26 @@
     }
   }
 
+  async function handleEditNameSubmit(ev) {
+    ev.preventDefault();
+    const newName = els.inputEditName.value.trim();
+    if (!newName) return;
+    els.btnEditNameSave.disabled = true;
+    try {
+      const { data, error } = await client.rpc("rpc_tech_update_name", { p_new_name: newName });
+      if (error) throw error;
+      myName = (data && data.tech_name) || newName;
+      saveLocalProfile(mySlot, myName);
+      els.editNameModal.classList.add("hidden");
+      if (realtimeSub) await realtimeSub.refresh();
+      window.ORClient.showToast("Nombre actualizado");
+    } catch (err) {
+      window.ORClient.showToast(err.message || "Error al actualizar nombre");
+    } finally {
+      els.btnEditNameSave.disabled = false;
+    }
+  }
+
   function handleSwitchSlot() {
     stopAlertRepeat();
     if (realtimeSub) {
@@ -592,6 +619,8 @@
 
     const { data: sessionData } = await client.auth.getSession();
     if (!sessionData || !sessionData.session) return;
+
+    await client.rpc("rpc_check_auto_reset").then(() => {}, () => {});
 
     const { data: verified } = await client
       .from("tech_sessions")
@@ -641,7 +670,20 @@
     els.btnHandoffCancel.addEventListener("click", () => els.handoffModal.classList.add("hidden"));
     els.btnHandoffConfirm.addEventListener("click", confirmHandoff);
     els.myLunchSelect.addEventListener("change", handleLunchChange);
-    els.btnSwitchSlot.addEventListener("click", handleSwitchSlot);
+    if (els.btnEditName) {
+      els.btnEditName.addEventListener("click", () => {
+        const myRow = boardSlots.find((s) => Number(s.slot) === Number(mySlot));
+        els.inputEditName.value = (myRow && myRow.tech_name) || myName || "";
+        els.editNameModal.classList.remove("hidden");
+        els.inputEditName.focus();
+      });
+    }
+    if (els.btnEditNameCancel) {
+      els.btnEditNameCancel.addEventListener("click", () => els.editNameModal.classList.add("hidden"));
+    }
+    if (els.editNameForm) {
+      els.editNameForm.addEventListener("submit", handleEditNameSubmit);
+    }
     els.btnTestSound.addEventListener("click", () => {
       window.ORClient.unlockAudio();
       requestNotificationPermission();

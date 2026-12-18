@@ -668,6 +668,7 @@
   const AUDIT_LABELS = Object.freeze({
     assign_slot: "Asignación de N°",
     tech_login: "Ingreso de tecnólogo",
+    update_name: "Cambio de nombre",
     call_1: "1° llamado",
     call_2: "2° llamado",
     call_3: "3° llamado",
@@ -677,7 +678,8 @@
     handoff: "Relevo ejecutado",
     update_lunch: "Cambio de almuerzo",
     set_pointer: "Puntero movido",
-    reset_shift: "Reinicio de turno",
+    reset_shift: "Reinicio manual de turno",
+    auto_reset_shift: "Reinicio automático fin de jornada",
     change_pin: "Cambio de PIN"
   });
 

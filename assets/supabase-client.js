@@ -136,11 +136,17 @@
     let channel = null;
     let retryTimer = null;
     let pollTimer = null;
+    let lastAutoResetCheck = 0;
     let destroyed = false;
 
     const triggerSync = async () => {
       if (destroyed) return;
       try {
+        const nowMs = Date.now();
+        if (nowMs - lastAutoResetCheck >= 60000) {
+          lastAutoResetCheck = nowMs;
+          await client.rpc("rpc_check_auto_reset").then(() => {}, () => {});
+        }
         const data = await fetchBoardState(client);
         onStatusChange(true);
         if (typeof onError === "function") onError(null);

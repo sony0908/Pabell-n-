@@ -62,9 +62,21 @@
             >
           </div>
 
+          <div class="field">
+            <label for="input-name">Tu nombre</label>
+            <input
+              id="input-name"
+              class="input"
+              type="text"
+              maxlength="60"
+              placeholder="Ej. Camila Rojas"
+              required
+            >
+          </div>
+
           <div class="form-row">
             <div class="field">
-              <label for="select-slot">Tu N° asignado (1–6)</label>
+              <label for="select-slot">Tu N° (1–6)</label>
               <select id="select-slot" class="select" required>
                 <option value="1">N° 1</option>
                 <option value="2">N° 2</option>
@@ -116,7 +128,7 @@
         <div class="topbar-right">
           <button id="btn-enable-push" type="button" class="btn btn-primary btn-sm">🔔 Activar avisos</button>
           <button id="btn-test-sound" type="button" class="btn btn-secondary btn-sm">Probar audio</button>
-          <button id="btn-switch-slot" type="button" class="btn btn-ghost btn-sm">Cambiar N°</button>
+          <button id="btn-edit-name" type="button" class="btn btn-ghost btn-sm">✏️ Nombre</button>
         </div>
       </section>
 
@@ -182,6 +194,26 @@
         <button id="btn-handoff-cancel" type="button" class="btn btn-secondary">Cancelar</button>
         <button id="btn-handoff-confirm" type="button" class="btn btn-info">Confirmar relevo</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar Nombre propio -->
+  <div id="edit-name-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-name-title">
+    <div class="modal-card">
+      <div>
+        <h3 id="edit-name-title" class="card-title">Editar mi nombre</h3>
+        <p class="card-caption">Tu N° se mantiene fijo durante la jornada.</p>
+      </div>
+      <form id="edit-name-form" class="form-stack" autocomplete="off">
+        <div class="field">
+          <label for="input-edit-name">Nuevo nombre</label>
+          <input id="input-edit-name" class="input" type="text" maxlength="60" required>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-edit-name-cancel" type="button" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-edit-name-save" type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
     </div>
   </div>
 
