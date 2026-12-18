@@ -67,13 +67,11 @@
 
   async function verifyAdminAccount(user) {
     if (!user || user.is_anonymous) return false;
-    const { data, error } = await client
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (error) return false;
-    return Boolean(data && data.user_id === user.id);
+    const { data, error } = await client.rpc("is_admin");
+    if (error) {
+      throw new Error("Error al verificar permisos de administrador: " + error.message);
+    }
+    return data === true;
   }
 
   function getActiveCallRow() {
@@ -484,11 +482,15 @@
   }
 
   async function tryRestoreAdminSession() {
-    const { data } = await client.auth.getSession();
-    if (!data || !data.session || !data.session.user) return;
-    const isAdmin = await verifyAdminAccount(data.session.user);
-    if (isAdmin) {
-      enterDashboard(data.session.user.email);
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data || !data.session || !data.session.user) return;
+      const isAdmin = await verifyAdminAccount(data.session.user);
+      if (isAdmin) {
+        enterDashboard(data.session.user.email);
+      }
+    } catch (_err) {
+      // Permanecer en pantalla de login si falla la verificación de sesión previa
     }
   }
 
