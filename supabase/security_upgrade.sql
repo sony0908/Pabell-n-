@@ -52,6 +52,7 @@ CREATE POLICY "or_audit_log_select_admin"
 -- ----------------------------------------------------------------------------
 
 DROP POLICY IF EXISTS "or_slots_select_authenticated" ON public.or_slots;
+DROP POLICY IF EXISTS "or_slots_select_verified" ON public.or_slots;
 CREATE POLICY "or_slots_select_verified"
   ON public.or_slots
   FOR SELECT
@@ -59,6 +60,7 @@ CREATE POLICY "or_slots_select_verified"
   USING (public.is_admin() OR public.is_verified_tech());
 
 DROP POLICY IF EXISTS "or_state_select_authenticated" ON public.or_state;
+DROP POLICY IF EXISTS "or_state_select_verified" ON public.or_state;
 CREATE POLICY "or_state_select_verified"
   ON public.or_state
   FOR SELECT
