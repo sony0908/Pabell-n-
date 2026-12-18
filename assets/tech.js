@@ -116,6 +116,7 @@
   function enterBoardView() {
     els.loginView.classList.add("hidden");
     els.boardView.classList.remove("hidden");
+    els.connPill.classList.remove("hidden");
 
     if (realtimeSub) realtimeSub.destroy();
     realtimeSub = window.ORClient.subscribeRealtime(client, {
@@ -398,6 +399,7 @@
     clearLocalProfile();
     mySlot = null;
     els.boardView.classList.add("hidden");
+    els.connPill.classList.add("hidden");
     els.loginView.classList.remove("hidden");
     els.inputName.value = myName;
     els.inputPin.focus();

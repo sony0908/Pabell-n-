@@ -260,6 +260,7 @@
   function enterDashboard(email) {
     els.loginView.classList.add("hidden");
     els.dashboard.classList.remove("hidden");
+    els.connPill.classList.remove("hidden");
     els.adminEmailLabel.textContent = email || "";
     els.adminEmailLabel.classList.remove("hidden");
     els.btnLogout.classList.remove("hidden");
@@ -316,6 +317,7 @@
     }
     await client.auth.signOut();
     els.dashboard.classList.add("hidden");
+    els.connPill.classList.add("hidden");
     els.adminEmailLabel.classList.add("hidden");
     els.btnLogout.classList.add("hidden");
     els.loginView.classList.remove("hidden");
