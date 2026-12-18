@@ -83,6 +83,10 @@
     els.auditList = document.getElementById("audit-list");
     els.btnAuditRefresh = document.getElementById("btn-audit-refresh");
     els.btnAuditClose = document.getElementById("btn-audit-close");
+
+    els.btnOpenQr = document.getElementById("btn-open-qr");
+    els.qrModal = document.getElementById("qr-modal");
+    els.btnQrClose = document.getElementById("btn-qr-close");
   }
 
   function setSidebarOpen(open) {
@@ -786,6 +790,12 @@
     });
     els.btnAuditRefresh.addEventListener("click", loadAuditLog);
     els.btnAuditClose.addEventListener("click", () => els.auditModal.classList.add("hidden"));
+
+    els.btnOpenQr.addEventListener("click", () => els.qrModal.classList.remove("hidden"));
+    els.btnQrClose.addEventListener("click", () => els.qrModal.classList.add("hidden"));
+    els.qrModal.addEventListener("click", (ev) => {
+      if (ev.target === els.qrModal) els.qrModal.classList.add("hidden");
+    });
 
     tryRestoreAdminSession();
   }

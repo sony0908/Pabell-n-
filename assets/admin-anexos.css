@@ -1052,6 +1052,27 @@ mark {
   color: var(--muted);
 }
 
+.qr-modal-card {
+  max-width: 360px;
+  text-align: center;
+}
+
+.qr-box {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto;
+}
+
+.qr-svg-large {
+  width: 240px;
+  height: 240px;
+  display: block;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
