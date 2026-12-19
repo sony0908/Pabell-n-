@@ -110,7 +110,7 @@
     const head = el("div", "rd-head");
     const headTitle = el("div", "rd-head-title");
     headTitle.appendChild(el("strong", "", "💬 Salas"));
-    const roomChip = el("span", "rd-room-chip", isAdmin ? "Admin" : "Sin vincular");
+    const roomChip = el("span", "rd-room-chip", isAdmin ? "Thalamus" : "Sin vincular");
     headTitle.appendChild(roomChip);
 
     const headActions = el("div", "rd-head-actions");
@@ -159,12 +159,6 @@
     composer.appendChild(tplRow);
 
     const selectRow = el("div", "rd-select-row");
-    let sourceSelect = null;
-    if (isAdmin) {
-      sourceSelect = el("select", "rd-select");
-      sourceSelect.title = "Enviar como sala";
-      selectRow.appendChild(sourceSelect);
-    }
     const destSelect = el("select", "rd-select");
     destSelect.title = "Sala destino";
     const prioSelect = el("select", "rd-select");
@@ -310,6 +304,7 @@
       }
 
       rooms.forEach((r) => {
+        if (isAdmin && r.code === "THALAMUS") return;
         if (!isAdmin && myRoom && r.code === myRoom.room_code) return;
         const opt = el("option", "", r.name);
         opt.value = r.code;
@@ -318,21 +313,6 @@
 
       if (prevDest && Array.from(destSelect.options).some((o) => o.value === prevDest)) {
         destSelect.value = prevDest;
-      }
-
-      if (sourceSelect) {
-        const prevSrc = sourceSelect.value;
-        clearNode(sourceSelect);
-        rooms.forEach((r) => {
-          const opt = el("option", "", "Como: " + r.name);
-          opt.value = r.code;
-          sourceSelect.appendChild(opt);
-        });
-        if (prevSrc && Array.from(sourceSelect.options).some((o) => o.value === prevSrc)) {
-          sourceSelect.value = prevSrc;
-        } else if (rooms.some((r) => r.code === "THALAMUS")) {
-          sourceSelect.value = "THALAMUS";
-        }
       }
     }
 
@@ -347,22 +327,22 @@
         el(
           "div",
           "rd-room-status",
-          "Selecciona tu sala e ingresa la clave de 4 dígitos entregada por el administrador."
+          "Selecciona tu sala e ingresa la clave de 4 dígitos entregada desde Thalamus."
         )
       );
 
       const errBox = el("div", "alert-box alert-error hidden");
       box.appendChild(errBox);
 
+      const linkableRooms = rooms.filter((r) => r.code !== "THALAMUS");
       const roomSel = el("select", "rd-select");
-      rooms.forEach((r) => {
+      linkableRooms.forEach((r) => {
         const opt = el("option", "", r.is_linked ? r.name + " (Ocupada)" : r.name);
         opt.value = r.code;
         if (r.is_linked) opt.disabled = true;
         roomSel.appendChild(opt);
       });
-      // Seleccionar primera sala disponible
-      const firstFree = rooms.find((r) => !r.is_linked);
+      const firstFree = linkableRooms.find((r) => !r.is_linked);
       if (firstFree) roomSel.value = firstFree.code;
       box.appendChild(roomSel);
 
@@ -443,7 +423,11 @@
         const text = el("div", "rd-notice-text", n.body);
 
         const actions = el("div", "rd-notice-actions");
-        const isOwn = myRoomId ? n.source_room_id === myRoomId : false;
+        const isOwn = isAdmin
+          ? getRoomCodeById(n.source_room_id) === "THALAMUS"
+          : myRoomId
+          ? n.source_room_id === myRoomId
+          : false;
 
         if (n.status === "active" && !isOwn) {
           const isAcked = acks.has(n.id);
@@ -505,6 +489,16 @@
         const card = el("div", "rd-room-card");
         const info = el("div", "rd-room-info");
         info.appendChild(el("div", "rd-room-name", r.name));
+
+        if (r.code === "THALAMUS") {
+          info.appendChild(
+            el("div", "rd-room-status is-linked", "● Acceso directo /admin (correo y clave · multi-PC)")
+          );
+          card.appendChild(info);
+          body.appendChild(card);
+          return;
+        }
+
         info.appendChild(
           el(
             "div",
@@ -731,7 +725,7 @@
           p_destination_code: dest,
           p_body: text,
           p_priority: prioSelect.value,
-          p_source_room_code: sourceSelect ? sourceSelect.value : null
+          p_source_room_code: isAdmin ? "THALAMUS" : null
         });
         if (error) throw error;
         msgInput.value = "";

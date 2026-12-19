@@ -262,6 +262,10 @@ BEGIN
     RAISE EXCEPTION 'Sala no válida o inactiva.';
   END IF;
 
+  IF v_room.code = 'THALAMUS' THEN
+    RAISE EXCEPTION 'Thalamus accede directamente desde /admin con correo y contraseña (no usa clave de 4 dígitos).';
+  END IF;
+
   -- Regla: si la sala ya está vinculada en otro equipo, NO se permite vincular otro
   SELECT id INTO v_other_active
   FROM public.room_terminals
