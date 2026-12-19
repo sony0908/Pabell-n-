@@ -3,7 +3,9 @@
   "trailingSlash": false,
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
-    { "source": "/admin/", "destination": "/admin/index.html" }
+    { "source": "/admin/", "destination": "/admin/index.html" },
+    { "source": "/salas", "destination": "/salas/index.html" },
+    { "source": "/salas/", "destination": "/salas/index.html" }
   ],
   "headers": [
     {

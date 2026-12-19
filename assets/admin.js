@@ -10,6 +10,7 @@
 
   let client = null;
   let realtimeSub = null;
+  let roomsDock = null;
   let boardSlots = [];
   let boardState = null;
   let lastBoardSnapshot = "";
@@ -368,6 +369,10 @@
         }
       }
     });
+    if (roomsDock) roomsDock.destroy();
+    if (window.RoomsDock) {
+      roomsDock = window.RoomsDock.mount({ client, mode: "admin" });
+    }
   }
 
   function setCallError(msg) {
@@ -417,6 +422,10 @@
     if (realtimeSub) {
       realtimeSub.destroy();
       realtimeSub = null;
+    }
+    if (roomsDock) {
+      roomsDock.destroy();
+      roomsDock = null;
     }
     setSidebarOpen(false);
     await client.auth.signOut();

@@ -1,0 +1,499 @@
+/* ==========================================================================
+   Dock Flotante de Avisos entre Salas (estilo Facebook Messenger)
+   Misma paleta oscura de Anexos Imagenología (#0f172a / #1e293b / #facc15 / #38bdf8)
+   ========================================================================== */
+
+.rd-root {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Botón flotante siempre visible abajo a la derecha */
+.rd-launcher-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rd-minimized-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1e293b;
+  color: #f1f5f9;
+  border: 2px solid #38bdf8;
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.rd-minimized-pill:hover {
+  background: #16233b;
+}
+
+.rd-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2px solid #facc15;
+  background: #0b1220;
+  color: #f1f5f9;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.rd-launcher:hover {
+  background: #1e293b;
+  transform: translateY(-1px);
+}
+
+.rd-launcher.has-unread {
+  background: #facc15;
+  color: #111827;
+  animation: rdPulse 1.5s infinite ease-in-out;
+}
+
+@keyframes rdPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55), 0 10px 28px rgba(0, 0, 0, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0), 0 10px 28px rgba(0, 0, 0, 0.55); }
+}
+
+.rd-badge-count {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  border: 2px solid #0b1220;
+}
+
+/* Ventana flotante tipo Messenger */
+.rd-window {
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  height: 560px;
+  max-height: calc(100vh - 104px);
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rd-head {
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rd-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rd-head-title strong {
+  font-size: 14.5px;
+  color: #f1f5f9;
+  white-space: nowrap;
+}
+
+.rd-room-chip {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 135px;
+}
+
+.rd-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rd-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.rd-icon-btn:hover {
+  border-color: #38bdf8;
+}
+
+/* Pestañas (Admin: Mensajes | Salas y Claves) */
+.rd-tabs {
+  display: flex;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+}
+
+.rd-tab {
+  flex: 1;
+  padding: 9px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rd-tab.active {
+  color: #facc15;
+  border-bottom-color: #facc15;
+  background: rgba(250, 204, 21, 0.06);
+}
+
+/* Cuerpo scrollable */
+.rd-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rd-empty {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13px;
+  padding: 28px 12px;
+}
+
+/* Tarjetas de aviso */
+.rd-notice {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-left: 4px solid #38bdf8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rd-notice.prio-immediate {
+  border-left-color: #ef4444;
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.rd-notice.prio-urgent {
+  border-left-color: #facc15;
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.rd-notice.is-closed {
+  opacity: 0.6;
+}
+
+.rd-notice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.rd-prio-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.rd-prio-immediate { background: #dc2626; color: #ffffff; }
+.rd-prio-urgent { background: #facc15; color: #111827; }
+.rd-prio-routine { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+
+.rd-notice-route {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.rd-notice-text {
+  font-size: 13.5px;
+  color: #f1f5f9;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.rd-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.rd-mini-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rd-mini-btn:hover:not(:disabled) {
+  border-color: #38bdf8;
+}
+
+.rd-mini-btn.is-ack {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+
+.rd-mini-btn.is-reply {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+}
+
+.rd-mini-btn.is-danger {
+  background: rgba(220, 38, 38, 0.2);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.rd-mini-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* Plantillas rápidas y compositor */
+.rd-composer {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rd-tpl-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.rd-tpl-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rd-tpl-chip:hover {
+  border-color: #facc15;
+  color: #facc15;
+}
+
+.rd-select-row {
+  display: flex;
+  gap: 6px;
+}
+
+.rd-select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rd-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.rd-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-size: 13.5px;
+}
+
+.rd-input:focus,
+.rd-select:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.rd-send-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: none;
+  background: #facc15;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rd-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Pestaña Admin: Salas y Claves de 4 dígitos */
+.rd-room-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rd-room-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rd-room-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.rd-room-status {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.rd-room-status.is-linked {
+  color: #34d399;
+  font-weight: 700;
+}
+
+.rd-pin-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid #facc15;
+  color: #facc15;
+}
+
+.rd-room-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rd-add-room-form {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #1e293b;
+  border-top: 1px solid #334155;
+}
+
+/* Login de sala dentro del dock (/salas) */
+.rd-login-box {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rd-login-pin {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 20px;
+  letter-spacing: 0.25em;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .rd-root {
+    right: 10px;
+    bottom: 10px;
+  }
+  .rd-window {
+    width: calc(100vw - 20px);
+    height: 75vh;
+  }
+}
