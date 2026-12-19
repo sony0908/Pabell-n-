@@ -1,7 +1,7 @@
 {
-  "name": "Rotación Pabellón",
-  "short_name": "Pabellón",
-  "description": "Rotación en tiempo real de Tecnólogos Médicos de Pabellón",
+  "name": "Imagenología",
+  "short_name": "Imagenología",
+  "description": "Sistema en tiempo real de la Unidad de Imagenología",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
