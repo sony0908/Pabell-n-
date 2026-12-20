@@ -338,11 +338,101 @@
   flex: 1;
 }
 
+.sc-select:disabled,
+.sc-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sc-kpi.is-muted {
+  opacity: 0.45;
+}
+
+.sc-kpi.is-muted .sc-kpi-val {
+  color: #94a3b8;
+}
+
+/* Switch deslizable para activar/desactivar Jeringa B (Suero) */
+.sc-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0f172a;
+  border: 1px solid #334155;
+}
+
+.sc-switch-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  user-select: none;
+  cursor: pointer;
+}
+
+.sc-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.sc-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.sc-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: #334155;
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.sc-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #f8fafc;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.sc-switch input:checked + .sc-switch-slider {
+  background: #10b981;
+}
+
+.sc-switch input:checked + .sc-switch-slider::before {
+  transform: translateX(20px);
+}
+
+.sc-switch input:focus-visible + .sc-switch-slider {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
 .sc-syr-col {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  transition: opacity 0.22s ease, filter 0.22s ease;
+}
+
+.sc-syr-col.is-disabled {
+  opacity: 0.32;
+  filter: grayscale(0.85);
 }
 
 .sc-syr-barrel {

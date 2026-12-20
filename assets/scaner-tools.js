@@ -439,8 +439,7 @@
       const selModeB = el("select", "sc-select");
       [
         { v: "chaser", l: "Empuje (Saline Chaser)" },
-        { v: "dual", l: "Mezcla (Dual-flow 70/30 + Empuje)" },
-        { v: "none", l: "Sin suero" }
+        { v: "dual", l: "Mezcla (Dual-flow 70/30 + Empuje)" }
       ].forEach((m) => {
         const opt = el("option", "", m.l);
         opt.value = m.v;
@@ -488,6 +487,23 @@
       syrBtns.appendChild(btnSimReset);
       syrHead.appendChild(syrBtns);
       syrBox.appendChild(syrHead);
+
+      // Switch deslizable para activar/desactivar Jeringa B (Suero)
+      const switchRow = el("div", "sc-switch-row");
+      const switchText = el("label", "sc-switch-label", "Usar suero (Jeringa B)");
+      switchText.htmlFor = "sc-saline-toggle";
+      const switchWrap = el("label", "sc-switch");
+      const chkSaline = el("input");
+      chkSaline.type = "checkbox";
+      chkSaline.id = "sc-saline-toggle";
+      chkSaline.checked = true;
+      chkSaline.setAttribute("aria-label", "Usar suero en Jeringa B");
+      const switchSlider = el("span", "sc-switch-slider");
+      switchWrap.appendChild(chkSaline);
+      switchWrap.appendChild(switchSlider);
+      switchRow.appendChild(switchText);
+      switchRow.appendChild(switchWrap);
+      syrBox.appendChild(switchRow);
 
       const syringes = el("div", "sc-syringes");
 
@@ -557,7 +573,8 @@
         const weight = parseFloat(inWeight.value);
         const conc = Math.max(100, parseFloat(inConc.value) || 300);
         const proto = cfg.contrast.protocols.find((p) => p.id === selProto.value) || cfg.contrast.protocols[0];
-        const modeB = selModeB.value;
+        const useSaline = chkSaline.checked;
+        const modeB = useSaline ? selModeB.value : "none";
         const maxSyr = cfg.contrast.syringeMaxMl || 200;
 
         if (!Number.isFinite(weight) || weight <= 0) return null;
@@ -592,6 +609,7 @@
           durSaline,
           totalDur,
           gramsIodine,
+          useSaline,
           modeB,
           maxSyr,
           cannula: getCannula(flow)
@@ -703,22 +721,29 @@
       }
 
       function setSyringeVisual(remA, remB, maxSyr) {
+        const useSaline = chkSaline.checked;
         const pctA = Math.min(100, Math.max(0, (remA / maxSyr) * 100));
-        const pctB = Math.min(100, Math.max(0, (remB / maxSyr) * 100));
+        const pctB = useSaline ? Math.min(100, Math.max(0, (remB / maxSyr) * 100)) : 0;
         fillA.style.height = pctA.toFixed(1) + "%";
         fillB.style.height = pctB.toFixed(1) + "%";
         fillA.classList.toggle("is-over", remA > maxSyr);
-        fillB.classList.toggle("is-over", remB > maxSyr);
+        fillB.classList.toggle("is-over", useSaline && remB > maxSyr);
+        colB.classList.toggle("is-disabled", !useSaline);
         capA.textContent = Math.round(remA) + " / " + maxSyr + " mL";
-        capB.textContent = Math.round(remB) + " / " + maxSyr + " mL";
+        capB.textContent = useSaline ? Math.round(remB) + " / " + maxSyr + " mL" : "Desactivada";
       }
 
       function updateContrastUI() {
         stopSim();
+        const useSaline = chkSaline.checked;
+        selModeB.disabled = !useSaline;
+        colB.classList.toggle("is-disabled", !useSaline);
+        kpiVolB.box.classList.toggle("is-muted", !useSaline);
+
         latestCalc = computeContrast();
         if (!latestCalc) {
           kpiVolA.val.textContent = "—";
-          kpiVolB.val.textContent = "—";
+          kpiVolB.val.textContent = useSaline ? "—" : "Sin suero";
           kpiFlow.val.textContent = "—";
           kpiDur.val.textContent = "—";
           kpiCannula.val.textContent = "—";
@@ -730,8 +755,8 @@
 
         kpiVolA.val.textContent = latestCalc.volA + " mL";
         kpiVolA.box.classList.toggle("is-danger", latestCalc.volA > latestCalc.maxSyr);
-        kpiVolB.val.textContent = latestCalc.volB + " mL";
-        kpiVolB.box.classList.toggle("is-danger", latestCalc.volB > latestCalc.maxSyr);
+        kpiVolB.val.textContent = useSaline ? latestCalc.volB + " mL" : "Sin suero";
+        kpiVolB.box.classList.toggle("is-danger", useSaline && latestCalc.volB > latestCalc.maxSyr);
         kpiFlow.val.textContent = latestCalc.flow.toFixed(1) + " mL/s";
         kpiDur.val.textContent = latestCalc.totalDur.toFixed(1) + " s";
         kpiCannula.val.textContent = latestCalc.cannula;
@@ -795,7 +820,7 @@
         inWeight.focus();
       });
 
-      [inWeight, selProto, inConc, selModeB].forEach((ctrl) => {
+      [inWeight, selProto, inConc, selModeB, chkSaline].forEach((ctrl) => {
         ctrl.addEventListener("input", updateContrastUI);
         ctrl.addEventListener("change", updateContrastUI);
       });
