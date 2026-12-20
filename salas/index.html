@@ -10,15 +10,16 @@
   <link rel="apple-touch-icon" sizes="192x192" href="/assets/icon-192.png">
   <link rel="stylesheet" href="/assets/admin-anexos.css">
   <link rel="stylesheet" href="/assets/rooms-dock.css">
+  <link rel="stylesheet" href="/assets/scaner-tools.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-group">
-      <button class="icon-btn" id="btnMenu" type="button" title="Secciones" aria-label="Abrir menú lateral">⋮</button>
-      <div class="topbar-brand-btn">Anexos <span>Imagenología</span></div>
+      <button class="icon-btn hidden" id="btnMenu" type="button" title="Secciones" aria-label="Abrir menú lateral">⋮</button>
+      <div class="topbar-brand-btn" id="salas-topbar-brand">Imagenología — Salas</div>
     </div>
     <div class="topbar-group">
-      <button class="icon-btn" id="btnConfig" type="button" title="Configuración de anexos" aria-label="Configuración de anexos">⚙️</button>
+      <button class="icon-btn hidden" id="btnConfig" type="button" title="Configuración de anexos" aria-label="Configuración de anexos">⚙️</button>
     </div>
   </header>
 
@@ -46,7 +47,29 @@
   </aside>
 
   <main>
-    <section id="view-anexos">
+    <!-- Estado inicial: sala aún no vinculada -->
+    <section id="view-salas-unlinked" class="room-stage">
+      <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
+        <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+        <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+        <g fill="#111827">
+          <path id="bladeUnlinked" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+          <use href="#bladeUnlinked" transform="rotate(120 256 256)"></use>
+          <use href="#bladeUnlinked" transform="rotate(240 256 256)"></use>
+        </g>
+        <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+      </svg>
+      <div class="room-stage-badge">Estación de Sala</div>
+      <h1>Imagenología</h1>
+      <p>
+        Vincula este equipo a su sala usando la clave de 4 dígitos entregada desde Thalamus en el panel inferior derecho
+        (<strong>💬 Salas</strong>). Al vincularlo, se cargará automáticamente la interfaz correspondiente a tu sala.
+      </p>
+      <button id="btnOpenDockFromStage" type="button" class="btn btn-primary">🔗 Vincular sala ahora</button>
+    </section>
+
+    <!-- Interfaz exclusiva de salas de Ecografía (Eco 3, Eco 2 Pediátrica) -->
+    <section id="view-anexos" class="hidden">
       <div class="hero">
         <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
           <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
@@ -82,14 +105,38 @@
         </div>
       </section>
     </section>
+
+    <!-- Interfaz exclusiva de Scaner (TC): TFG, Contraste + Simulador, Dosis Efectiva -->
+    <section id="view-scaner" class="hidden" aria-label="Herramientas clínicas de Scaner"></section>
+
+    <!-- Interfaz limpia para otras salas (Rayos 3, Rayos 4, Rayos 5, Admisión, etc.) -->
+    <section id="view-room-generic" class="room-stage hidden">
+      <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
+        <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
+        <circle cx="256" cy="256" r="244" fill="none" stroke="#111827" stroke-width="12"></circle>
+        <g fill="#111827">
+          <path id="bladeGen" d="M141,56.8 A230,230 0 0 1 371,56.8 L303.5,173.7 A95,95 0 0 0 208.5,173.7 Z"></path>
+          <use href="#bladeGen" transform="rotate(120 256 256)"></use>
+          <use href="#bladeGen" transform="rotate(240 256 256)"></use>
+        </g>
+        <circle cx="256" cy="256" r="48" fill="#111827"></circle>
+      </svg>
+      <div class="room-stage-badge">Sala conectada</div>
+      <h1 id="generic-room-title">Sala</h1>
+      <p id="generic-room-subtitle">
+        Estación activa para avisos en tiempo real. Puedes revisar y responder mensajes desde el botón
+        <strong>💬 Salas</strong> en la esquina inferior derecha.
+      </p>
+    </section>
   </main>
 
-  <footer>Guardado local · Los cambios se conservan en este navegador</footer>
+  <footer id="salas-footer">Imagenología HLF · Estación de sala en tiempo real</footer>
 
   <script src="/vendor/supabase.min.js" defer></script>
   <script src="/config.js" defer></script>
   <script src="/assets/supabase-client.js" defer></script>
   <script src="/assets/directory-local.js" defer></script>
+  <script src="/assets/scaner-tools.js" defer></script>
   <script src="/assets/rooms-dock.js" defer></script>
   <script src="/assets/salas.js" defer></script>
 </body>

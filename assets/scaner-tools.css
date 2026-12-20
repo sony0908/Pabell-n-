@@ -1,0 +1,518 @@
+/* ==========================================================================
+   Estación Scaner (TC) — Herramientas Clínicas (TFG, Contraste + Simulador, Dosis)
+   Paleta oscura unificada (#0f172a / #0b1220 / #1e293b / #facc15 / #38bdf8)
+   ========================================================================== */
+
+.sc-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 18px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sc-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #f1f5f9;
+  margin: 0;
+}
+
+.sc-title span {
+  color: #facc15;
+}
+
+.sc-subtitle {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.sc-privacy-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+/* Selector superior de pestañas */
+.sc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 6px;
+}
+
+@media (max-width: 640px) {
+  .sc-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sc-tab {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.sc-tab:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sc-tab.active {
+  background: #facc15;
+  color: #111827;
+  border-color: #facc15;
+}
+
+/* Contenedor centrado de cada calculadora */
+.sc-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sc-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sc-card-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #f1f5f9;
+}
+
+.sc-card-head p {
+  margin: 3px 0 0;
+  font-size: 0.88rem;
+  color: #94a3b8;
+}
+
+.sc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sc-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .sc-grid-2,
+  .sc-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sc-input-group {
+  display: flex;
+  gap: 6px;
+}
+
+.sc-input,
+.sc-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.sc-input:focus,
+.sc-select:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.sc-unit-select {
+  width: auto;
+  min-width: 104px;
+  flex-shrink: 0;
+}
+
+/* Resultado grande + semáforo TFG */
+.sc-result-hero {
+  background: #0b1220;
+  border: 2px solid #334155;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sc-result-hero.is-green {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.sc-result-hero.is-yellow {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.sc-result-hero.is-red {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.sc-big-num {
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #f1f5f9;
+}
+
+.sc-result-hero.is-green .sc-big-num { color: #34d399; }
+.sc-result-hero.is-yellow .sc-big-num { color: #facc15; }
+.sc-result-hero.is-red .sc-big-num { color: #f87171; }
+
+.sc-big-unit {
+  font-size: 0.9rem;
+  color: #94a3b8;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.sc-semaphore-box {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-semaphore-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.sc-semaphore-desc {
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+/* Métricas de Contraste */
+.sc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.sc-kpi {
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sc-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.sc-kpi-val {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-kpi.is-accent .sc-kpi-val { color: #facc15; }
+.sc-kpi.is-ok .sc-kpi-val { color: #34d399; }
+.sc-kpi.is-danger { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+.sc-kpi.is-danger .sc-kpi-val { color: #f87171; }
+
+/* Simulador visual de inyectora + curva */
+.sc-sim-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.35fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+@media (max-width: 760px) {
+  .sc-sim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sc-sim-box {
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sc-sim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sc-sim-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #facc15;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sc-syringes {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 8px 4px;
+  flex: 1;
+}
+
+.sc-syr-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-syr-barrel {
+  width: 64px;
+  height: 150px;
+  border: 2px solid #475569;
+  border-radius: 10px;
+  background: #0f172a;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sc-syr-fill {
+  width: 100%;
+  transition: height 0.12s linear;
+}
+
+.sc-syr-fill.is-contrast {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+}
+
+.sc-syr-fill.is-saline {
+  background: linear-gradient(180deg, #34d399, #059669);
+}
+
+.sc-syr-fill.is-over {
+  background: linear-gradient(180deg, #f87171, #dc2626);
+}
+
+.sc-syr-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.sc-syr-cap {
+  font-size: 11.5px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-curve-svg {
+  width: 100%;
+  height: 195px;
+  display: block;
+}
+
+.sc-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.sc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-legend-swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.sc-legend-swatch.is-cur { background: #facc15; }
+.sc-legend-swatch.is-ref { background: #64748b; }
+
+/* Tabla de fases de Dosis (mSv) */
+.sc-phase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-phase-row {
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sc-phase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sc-phase-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.sc-phase-meta {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.sc-phase-dose {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vista de espera / genérica para otras salas */
+.room-stage {
+  max-width: 640px;
+  margin: 48px auto;
+  padding: 0 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.room-stage h1 {
+  font-size: 1.9rem;
+  margin: 0;
+}
+
+.room-stage h1 span {
+  color: #facc15;
+}
+
+.room-stage p {
+  color: #94a3b8;
+  font-size: 0.96rem;
+}
+
+/* Modal editor de protocolos locales */
+.sc-cfg-block {
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sc-cfg-block h4 {
+  margin: 0;
+  color: #facc15;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sc-cfg-row {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr 0.8fr 0.8fr 0.8fr;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .sc-cfg-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

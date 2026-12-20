@@ -73,7 +73,7 @@
   }
 
   function mount(options) {
-    const { client, mode } = options; // mode: "admin" | "room"
+    const { client, mode, onRoomChange } = options; // mode: "admin" | "room"
     const isAdmin = mode === "admin";
     const { el, clearNode } = global.ORClient;
 
@@ -88,12 +88,25 @@
     let notices = [];
     let acks = new Set(); // notice_id acknowledged by my room
     let myRoom = null; // { terminal_id, room_id, room_code, room_name }
+    let lastNotifiedRoomKey = "__init__";
     let knownNoticeIds = new Set();
     let initialLoaded = false;
     let lastSnapshot = "";
     let channel = null;
     let pollTimer = null;
     let templates = loadTemplates();
+
+    function notifyRoomChange() {
+      if (typeof onRoomChange !== "function") return;
+      const key = myRoom ? myRoom.room_code + "|" + myRoom.room_name : "";
+      if (key === lastNotifiedRoomKey) return;
+      lastNotifiedRoomKey = key;
+      try {
+        onRoomChange(myRoom ? { ...myRoom } : null);
+      } catch (_err) {
+        // Ignorar errores del callback consumidor
+      }
+    }
 
     // Construir contenedor raíz del dock
     const prev = document.getElementById("rooms-dock-root");
@@ -611,6 +624,7 @@
             myRoom = current;
             roomChip.textContent = myRoom.room_name;
           }
+          notifyRoomChange();
         }
 
         // 2. Cargar lista de salas
