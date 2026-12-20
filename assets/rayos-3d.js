@@ -17,25 +17,27 @@
   let sharedModelPromise = null;
   let sharedModelScene = null;
 
-  // Coordenadas calibradas sobre skeleton.glb (Y: -2.05 pies a +2.05 cráneo, +Z anterior, -X derecha paciente)
+  // Coordenadas calibradas sobre skeleton.glb (4.10 u ≈ 170 cm => 1 u ≈ 41.5 cm)
+  // Chasis reales en unidades 3D: 35×43 cm = 0.84×1.02 | 24×30 cm = 0.56×0.70 | 18×24 cm = 0.44×0.56
   function getRegionPreset(proj) {
     const id = (proj && proj.id) || "";
     const ph = (proj && proj.phantom) || "chest_pa";
 
     if (id === "cervical-ap") {
-      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, label: "Columna Cervical AP" };
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, detW: 0.56, detH: 0.70, detDist: 0.28, label: "Columna Cervical AP" };
     }
     if (id === "cervical-lat") {
-      return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, label: "Columna Cervical Lateral" };
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, detW: 0.56, detH: 0.70, detDist: 0.48, label: "Columna Cervical Lateral" };
     }
     if (id === "lumbar-ap") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, label: "Columna Lumbar AP" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Columna Lumbar AP" };
     }
     if (id === "lumbar-lat") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, label: "Columna Lumbar Lateral" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Columna Lumbar Lateral" };
     }
     if (id === "codo-ped") {
-      return { target: [-0.55, 0.56, -0.07], span: 0.28, azim: 90, elev: 0, pa: false, label: "Codo Lateral" };
+      // Hombro derecho abducido -36° + codo flexionado 90° => codo despejado en (-0.94, 0.76, -0.07)
+      return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, detW: 0.44, detH: 0.56, detDist: 0.16, label: "Codo Lateral 90°" };
     }
 
     switch (ph) {
@@ -46,34 +48,37 @@
           azim: 0,
           elev: 0,
           pa: id === "torax-pa",
+          detW: 0.84,
+          detH: 1.02,
+          detDist: 0.36,
           label: id === "torax-pa" ? "Tórax PA" : "Tórax AP"
         };
       case "chest_lat":
-        return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, label: "Tórax Lateral Izq." };
+        return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Tórax Lateral Izq." };
       case "abdomen":
-        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, label: "Abdomen" };
+        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Abdomen" };
       case "spine_ap":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, label: "Columna AP" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Columna AP" };
       case "spine_lat":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, label: "Columna Lateral" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Columna Lateral" };
       case "pelvis":
-        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, label: "Pelvis AP" };
+        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, detW: 1.02, detH: 0.84, detDist: 0.36, label: "Pelvis AP" };
       case "shoulder":
-        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, label: "Hombro AP" };
+        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, detW: 0.70, detH: 0.56, detDist: 0.34, label: "Hombro AP" };
       case "hand":
-        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, label: "Mano / Muñeca" };
+        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, detW: 0.46, detH: 0.58, detDist: 0.16, label: "Mano / Muñeca" };
       case "knee_ap":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, label: "Rodilla AP" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, detW: 0.56, detH: 0.70, detDist: 0.22, label: "Rodilla AP" };
       case "knee_lat":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 90, elev: -5, pa: false, label: "Rodilla Lateral" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, detW: 0.56, detH: 0.70, detDist: 0.16, label: "Rodilla Lateral" };
       case "ankle":
-        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, label: "Tobillo Mortaja (15° RI)" };
+        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, detW: 0.54, detH: 0.66, detDist: 0.20, label: "Tobillo Mortaja (15° RI)" };
       case "foot":
-        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, label: "Pie Dorsoplantar" };
+        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, detW: 0.54, detH: 0.66, detDist: 0.16, label: "Pie Dorsoplantar" };
       case "skull":
-        return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, label: "Cráneo / CPN Waters" };
+        return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, detW: 0.58, detH: 0.70, detDist: 0.28, label: "Cráneo / CPN Waters" };
       default:
-        return { target: [0, 1.04, -0.02], span: 0.62, azim: 0, elev: 0, pa: false, label: "Región" };
+        return { target: [0, 1.04, -0.02], span: 0.62, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Región" };
     }
   }
 
@@ -123,7 +128,7 @@
     return { side, isHumerus, isForearm, isHand, isUpperLimb, isFemur, isLowerLeg, isFoot, isLowerLimb };
   }
 
-  // Envuelve cada esqueleto clonado con pivotes articulares reales para codo, rodilla y hombros
+  // Envuelve cada esqueleto clonado con pivotes articulares reales para codo, rodilla, cadera izq y hombros
   function buildArticulatedRig(THREE, origScene, material) {
     const root = new THREE.Group();
     const staticGroup = new THREE.Group();
@@ -136,15 +141,19 @@
     lShoulder.position.set(0.44, 1.26, -0.09);
 
     const rElbow = new THREE.Group();
-    rElbow.position.set(-0.55 - -0.44, 0.56 - 1.26, -0.07 - -0.09); // relativo a rShoulder
+    rElbow.position.set(-0.56 - -0.44, 0.56 - 1.26, -0.10 - -0.09); // relativo a rShoulder
     rShoulder.add(rElbow);
 
     const rKnee = new THREE.Group();
     rKnee.position.set(-0.20, -1.03, -0.09);
 
+    const lHip = new THREE.Group();
+    lHip.position.set(0.22, -0.02, -0.08);
+
     root.add(rShoulder);
     root.add(lShoulder);
     root.add(rKnee);
+    root.add(lHip);
 
     const entries = [];
     const clone = origScene.clone(true);
@@ -159,7 +168,7 @@
       entries.push({ mesh, info });
 
       if (info.side === "R" && (info.isForearm || info.isHand)) {
-        mesh.position.set(0.55, -0.56, 0.07);
+        mesh.position.set(0.56, -0.56, 0.10);
         rElbow.add(mesh);
       } else if (info.side === "R" && info.isHumerus) {
         mesh.position.set(0.44, -1.26, 0.09);
@@ -170,25 +179,29 @@
       } else if (info.side === "R" && info.isLowerLeg) {
         mesh.position.set(0.20, 1.03, 0.09);
         rKnee.add(mesh);
+      } else if (info.side === "L" && info.isLowerLimb) {
+        mesh.position.set(-0.22, 0.02, 0.08);
+        lHip.add(mesh);
       } else {
         staticGroup.add(mesh);
       }
     });
 
-    return { root, entries, joints: { rShoulder, lShoulder, rElbow, rKnee } };
+    return { root, entries, joints: { rShoulder, lShoulder, rElbow, rKnee, lHip } };
   }
 
   function applyPoseAndIsolation(rig, proj, isolateContralateral) {
     if (!rig) return;
     const ph = (proj && proj.phantom) || "chest_pa";
     const id = (proj && proj.id) || "";
-    const { rShoulder, lShoulder, rElbow, rKnee } = rig.joints;
+    const { rShoulder, lShoulder, rElbow, rKnee, lHip } = rig.joints;
 
     // 1. Resetear articulaciones a posición anatómica neutra
     rShoulder.rotation.set(0, 0, 0);
     lShoulder.rotation.set(0, 0, 0);
     rElbow.rotation.set(0, 0, 0);
     rKnee.rotation.set(0, 0, 0);
+    lHip.rotation.set(0, 0, 0);
 
     // 2. Aplicar postura articular real según proyección
     if (ph === "chest_lat") {
@@ -196,18 +209,24 @@
       rShoulder.rotation.x = (-145 * Math.PI) / 180;
       lShoulder.rotation.x = (-145 * Math.PI) / 180;
     } else if (ph === "chest_pa") {
-      // Separar ligeramente brazos hacia afuera/adelante despejando campos pulmonares
+      // Separar ligeramente brazos hacia afuera despejando campos pulmonares
       rShoulder.rotation.z = (-16 * Math.PI) / 180;
       lShoulder.rotation.z = (16 * Math.PI) / 180;
     } else if (id === "codo-ped") {
-      // Codo flexionado a 90° exactos (antebrazo hacia adelante +Z)
+      // Abducir brazo derecho fuera del tórax y flexionar codo a 90° exactos
+      rShoulder.rotation.z = (-36 * Math.PI) / 180;
       rElbow.rotation.x = (-90 * Math.PI) / 180;
     } else if (ph === "knee_lat") {
-      // Rodilla flexionada 25° hacia atrás (-Z)
+      // Rodilla derecha flexionada 25° + apartar pierna izquierda atrás para dejar espacio limpio al detector
       rKnee.rotation.x = (25 * Math.PI) / 180;
+      lHip.rotation.z = (22 * Math.PI) / 180;
+      lHip.rotation.x = (18 * Math.PI) / 180;
+    } else if (ph === "knee_ap" || ph === "ankle" || ph === "foot") {
+      // Separar ligeramente pierna izquierda para despejar el detector de la extremidad derecha
+      lHip.rotation.z = (12 * Math.PI) / 180;
     }
 
-    // 3. Aislamiento unilateral para evitar superposición del miembro contralateral o tronco
+    // 3. Aislamiento unilateral en DRR para evitar superposición del miembro contralateral o tronco
     const isRightLowerOnly =
       ph === "knee_ap" || ph === "knee_lat" || ph === "ankle" || ph === "foot";
     const isRightUpperOnly = ph === "hand" || id === "codo-ped";
@@ -223,7 +242,6 @@
       } else if (isRightUpperOnly) {
         mesh.visible = info.side === "R" && info.isUpperLimb;
       } else if (isRightShoulder) {
-        // Ocultar brazo izquierdo para mantener limpia la región escapulohumeral derecha
         mesh.visible = !(info.side === "L" && info.isUpperLimb);
       } else {
         mesh.visible = true;
@@ -312,24 +330,24 @@
     tubeGroup.add(collimator);
     rigGroup.add(tubeGroup);
 
-    // Cono del haz colimado amarillo translúcido
+    // Pirámide rectangular unitaria (base 1×1 en z=-0.5, vértice en z=+0.5 hacia el tubo)
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xfacc15,
       transparent: true,
-      opacity: 0.13,
+      opacity: 0.12,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const beamGeo = new THREE.ConeGeometry(0.28, 1.0, 4, 1, true);
+    const beamGeo = new THREE.ConeGeometry(Math.SQRT1_2, 1.0, 4, 1, true);
+    beamGeo.rotateY(Math.PI / 4);
     beamGeo.rotateX(Math.PI / 2);
-    beamGeo.rotateZ(Math.PI / 4);
     const beamMesh = new THREE.Mesh(beamGeo, beamMat);
     rigGroup.add(beamMesh);
 
-    // Línea del rayo central
+    // Línea del rayo central (actualizada dinámicamente entre colimador y detector)
     const rayGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0.7),
-      new THREE.Vector3(0, 0, -0.5)
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 0, -1)
     ]);
     const rayLine = new THREE.Line(
       rayGeo,
@@ -337,13 +355,13 @@
     );
     rigGroup.add(rayLine);
 
-    // Detector / Bucky verde esmeralda
+    // Detector / Bucky unitario 1×1 (escalado por detW × detH reales)
     const detMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.54, 0.64, 0.025),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x065f46, emissiveIntensity: 0.6, roughness: 0.5 })
+      new THREE.BoxGeometry(1, 1, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x065f46, emissiveIntensity: 0.65, roughness: 0.45 })
     );
     const detFrame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.54, 0.64, 0.028)),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.028)),
       new THREE.LineBasicMaterial({ color: 0x10b981 })
     );
     const detGroup = new THREE.Group();
@@ -470,34 +488,43 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D (tubo + haz + detector) alrededor del punto objetivo
-      const sidScale = Math.max(0.55, Math.min(1.35, (Number(simState.sid) || 100) / 120));
+      // Posicionar rig 3D (tubo + haz + detector) alrededor del punto objetivo con holgura real
+      const sidCm = Math.max(80, Number(simState.sid) || 100);
+      const detDist = preset.detDist || 0.36;
+      const detW = preset.detW || 0.7;
+      const detH = preset.detH || 0.85;
       const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
-      const tubeDist = 0.72 * sidScale + 0.35;
-      const detDist = 0.36;
+      const tubeDist = Math.max(0.75, (sidCm / 100) * 1.15 - detDist + 0.14);
 
       rigGroup.position.set(tx, ty, tz);
       rigGroup.lookAt(tx + tubeDir.x, ty + tubeDir.y, tz + tubeDir.z);
 
       tubeGroup.position.set(0, 0, tubeDist);
       detGroup.position.set(0, 0, -detDist);
-      const detScale = Math.max(0.45, Math.min(1.2, span * 1.65));
-      detGroup.scale.set(detScale, detScale, 1);
+      detGroup.scale.set(detW, detH, 1);
 
-      const totalBeamLen = tubeDist + detDist;
-      beamMesh.scale.set(detScale, detScale, totalBeamLen);
-      beamMesh.position.set(0, 0, (tubeDist - detDist) / 2);
+      const beamStartZ = tubeDist - 0.14;
+      const beamEndZ = -detDist + 0.015;
+      const totalBeamLen = Math.max(0.2, beamStartZ - beamEndZ);
+      beamMesh.scale.set(detW, detH, totalBeamLen);
+      beamMesh.position.set(0, 0, (beamStartZ + beamEndZ) / 2);
+
+      // Actualizar línea del rayo central entre colimador y detector
+      const rayPos = rayLine.geometry.attributes.position;
+      rayPos.setXYZ(0, 0, 0, beamStartZ);
+      rayPos.setXYZ(1, 0, 0, beamEndZ);
+      rayPos.needsUpdate = true;
 
       // Encuadrar cámara orbital solo al cambiar de proyección
       const presetKey = (proj.id || "") + "|" + preset.label;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
         controls.target.set(tx, ty, tz);
-        const orbitDist = Math.max(0.95, span * 3.1);
+        const orbitDist = Math.max(1.15, span * 3.35);
         setupCam.position.set(
-          tx + dir.x * orbitDist * 0.72 + 0.55 * orbitDist,
-          ty + 0.25 * orbitDist,
-          tz + dir.z * orbitDist * 0.85
+          tx + tubeDir.x * orbitDist * 0.62 + 0.58 * orbitDist,
+          ty + 0.28 * orbitDist,
+          tz + tubeDir.z * orbitDist * 0.72 + 0.22 * orbitDist
         );
         controls.update();
       }
