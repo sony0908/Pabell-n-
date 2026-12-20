@@ -386,7 +386,8 @@
   justify-content: center;
 }
 
-.rg-svg-stage svg {
+.rg-svg-stage svg,
+.rg-svg-stage canvas {
   width: 100%;
   height: 100%;
   display: block;

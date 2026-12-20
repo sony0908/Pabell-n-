@@ -1473,8 +1473,14 @@
       simCard.appendChild(slidersWrap);
 
       function refreshSimulator() {
-        renderSetupSvg(setupStage, proj, simState);
-        const { relExposure, ei } = renderRadiographSvg(radStage, proj, optTech, simState);
+        if (global.RayosPhantoms) {
+          global.RayosPhantoms.renderSetup(setupStage, proj, simState);
+        } else {
+          renderSetupSvg(setupStage, proj, simState);
+        }
+        const { relExposure, ei } = global.RayosPhantoms
+          ? global.RayosPhantoms.renderRadiograph(radStage, proj, optTech, simState)
+          : renderRadiographSvg(radStage, proj, optTech, simState);
 
         eiBar.classList.remove("is-ok", "is-warn", "is-bad");
         const absRot = Math.abs(simState.rotation);
