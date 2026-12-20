@@ -11,11 +11,14 @@
   "use strict";
 
   const MODEL_URL = "/assets/models/skeleton.glb";
+  const BODY_URL = "/assets/models/body_contour.glb";
   const DRR_W = 440;
   const DRR_H = 330;
 
   let sharedModelPromise = null;
   let sharedModelScene = null;
+  let sharedBodyPromise = null;
+  let sharedBodyData = null;
 
   // Coordenadas calibradas sobre skeleton.glb (4.10 u ≈ 170 cm => 1 u ≈ 41.5 cm)
   // Chasis reales en unidades 3D: 35×43 cm = 0.84×1.02 | 24×30 cm = 0.56×0.70 | 18×24 cm = 0.44×0.56
@@ -103,6 +106,119 @@
       );
     });
     return sharedModelPromise;
+  }
+
+  function loadBodyContourOnce() {
+    if (sharedBodyData) return Promise.resolve(sharedBodyData);
+    if (sharedBodyPromise) return sharedBodyPromise;
+
+    const { THREE, GLTFLoader } = global.THREE_LIB;
+    const loader = new GLTFLoader();
+    sharedBodyPromise = new Promise((resolve, reject) => {
+      loader.load(
+        BODY_URL,
+        (gltf) => {
+          const scene = gltf.scene;
+          const bones = {};
+          const restQuats = {};
+          const bodyMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0c4a6e,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 0.22,
+            roughness: 0.4,
+            metalness: 0.05,
+            depthWrite: false,
+            side: THREE.FrontSide
+          });
+
+          scene.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.material = bodyMat;
+              obj.renderOrder = 2;
+            }
+            if (obj.isBone && obj.name) {
+              bones[obj.name] = obj;
+              restQuats[obj.name] = obj.quaternion.clone();
+            }
+          });
+
+          // Normalizar altura exactamente a skeleton.glb (4.10 u, pies en -2.05)
+          const box = new THREE.Box3().setFromObject(scene);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const baseScale = size.y > 0.1 ? 4.12 / size.y : 2.12;
+
+          sharedBodyData = { scene, bones, restQuats, baseScale, centerY: center.y, bodyMat };
+          resolve(sharedBodyData);
+        },
+        undefined,
+        (err) => {
+          sharedBodyPromise = null;
+          reject(err);
+        }
+      );
+    });
+    return sharedBodyPromise;
+  }
+
+  function applyBodyHabitusAndPose(THREE, bodyHolder, bodyData, proj, simState) {
+    if (!bodyHolder || !bodyData) return;
+    const { bones, restQuats, baseScale, centerY } = bodyData;
+    const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
+
+    // Escala gradual de contextura: conserva altura (Y) y ensancha/adelgaza X y Z (AP/lateral)
+    const sx = baseScale * (0.58 + 0.42 * bodyFactor);
+    const sz = baseScale * (0.42 + 0.58 * bodyFactor);
+    bodyHolder.scale.set(sx, baseScale, sz);
+    bodyHolder.position.set(0, -centerY * baseScale, -0.07);
+
+    // Restaurar todos los huesos del contorno a su pose base antes de aplicar ángulos
+    Object.keys(restQuats).forEach((k) => {
+      if (bones[k]) bones[k].quaternion.copy(restQuats[k]);
+    });
+
+    const rotBone = (name, rxDeg, ryDeg, rzDeg) => {
+      const bn = bones[name];
+      if (!bn) return;
+      const q = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler((rxDeg * Math.PI) / 180, (ryDeg * Math.PI) / 180, (rzDeg * Math.PI) / 180, "XYZ")
+      );
+      bn.quaternion.multiply(q);
+    };
+
+    const ph = (proj && proj.phantom) || "chest_pa";
+    const id = (proj && proj.id) || "";
+
+    // Bajar los brazos desde la T-pose original del mesh CC0 hacia los costados del cuerpo
+    if (ph === "chest_lat") {
+      // Brazos arriba sobre la cabeza en Tórax Lateral
+      rotBone("upper_arm.L", 0, 0, -52);
+      rotBone("upper_arm.R", 0, 0, 52);
+    } else if (id === "codo-ped") {
+      // Brazo derecho abducido 36° + antebrazo flexionado 90°
+      rotBone("upper_arm.L", 0, 0, 68);
+      rotBone("upper_arm.R", 0, 0, -34);
+      rotBone("forearm.R", -82, 0, 0);
+    } else if (ph === "chest_pa") {
+      // Brazos ligeramente separados
+      rotBone("upper_arm.L", 0, 0, 56);
+      rotBone("upper_arm.R", 0, 0, -56);
+    } else {
+      // Brazos relajados al costado del cuerpo
+      rotBone("upper_arm.L", 0, 0, 68);
+      rotBone("upper_arm.R", 0, 0, -68);
+    }
+
+    if (ph === "knee_lat") {
+      rotBone("shin.R", 25, 0, 0);
+      rotBone("thigh.L", -14, 0, 18);
+    } else if (ph === "knee_ap" || ph === "ankle" || ph === "foot") {
+      rotBone("thigh.L", 0, 0, 10);
+    }
   }
 
   // Clasificación anatómica de las 242 mallas nombradas de BodyParts3D
@@ -441,9 +557,14 @@
       metalness: 0.05
     });
 
+    // Contenedor para el contorno corporal 3D translúcido (contextura gradual)
+    const bodyHolder = new THREE.Group();
+    setupSkelWrap.add(bodyHolder);
+
     function positionRigAndCameras(proj, simState, resetOrbit) {
       applyPoseAndIsolation(setupRig, proj, false);
       applyPoseAndIsolation(drrRig, proj, true);
+      applyBodyHabitusAndPose(THREE, bodyHolder, sharedBodyData, proj, simState);
 
       const preset = getRegionPreset(proj);
       const tx = preset.target[0];
@@ -488,9 +609,10 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D (tubo + haz + detector) alrededor del punto objetivo con holgura real
+      // Posicionar rig 3D (tubo + haz + detector) adaptando holgura a la contextura corporal
+      const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
       const sidCm = Math.max(80, Number(simState.sid) || 100);
-      const detDist = preset.detDist || 0.36;
+      const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
       const detW = preset.detW || 0.7;
       const detH = preset.detH || 0.85;
       const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
@@ -538,11 +660,15 @@
       const kvp = Math.max(35, Number(simState.kvp) || optKvp);
       const mas = Math.max(0.2, Number(simState.mas) || optMas);
       const sid = Math.max(60, Number(simState.sid) || optSid);
+      const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState.bodyFactor) || 1.0));
+      const bodyRef = Math.max(0.72, Math.min(1.4, Number(simState.bodyRef) || 1.0));
 
       const kvpRatio = kvp / optKvp;
       const masRatio = mas / optMas;
       const sidRatio = optSid / sid;
-      const relExposure = Math.pow(kvpRatio, 4) * masRatio * Math.pow(sidRatio, 2);
+      // Atenuación adicional de tejido blando según diferencia gradual de contextura corporal
+      const softAtten = Math.exp(-1.65 * (bodyFactor - bodyRef) * (optKvp / kvp));
+      const relExposure = Math.pow(kvpRatio, 4) * masRatio * Math.pow(sidRatio, 2) * softAtten;
       const ei = Math.round(350 * relExposure);
 
       if (!modelLoaded) {
@@ -564,8 +690,9 @@
       const gl = drrRenderer.getContext();
       gl.readPixels(0, 0, DRR_W, DRR_H, gl.RGBA, gl.UNSIGNED_BYTE, pixelBuf);
 
-      // Post-proceso Beer-Lambert + contraste por kVp + ruido cuántico real por mAs/DFI
+      // Post-proceso Beer-Lambert + contraste por kVp + dispersión Compton por espesor + ruido cuántico
       const muBone = 2.65 * Math.pow(optKvp / kvp, 1.35);
+      const scatterVeil = Math.max(0, (bodyFactor - 0.95) * 18);
       const photonFactor = Math.max(0.12, relExposure);
       const noiseAmp = Math.min(44, 7.2 / Math.sqrt(photonFactor));
       const dst = outImgData.data;
@@ -584,20 +711,19 @@
           const di = dstRow + x * 4;
 
           const dBone = pixelBuf[si] / 255;
-          // Tejido blando sutil alrededor del hueso para sensación radiográfica realista
-          const dSoft = dBone > 0.01 ? 0.22 : 0.0;
+          const dSoft = dBone > 0.01 ? 0.22 * bodyFactor : 0.0;
 
           const atten = Math.exp(-(muBone * dBone + 0.55 * dSoft));
           const transmitted = relExposure * atten;
 
-          // Negativo radiográfico digital con curva S suave
+          // Negativo radiográfico digital con curva S suave + velo Compton en pacientes robustos
           const norm = 1 - transmitted / (transmitted + 0.36);
 
           seed = (seed * 1664525 + 1013904223) | 0;
           const rand = (seed >>> 16) / 32768 - 1;
           const localNoise = rand * noiseAmp * (0.35 + 0.65 * (1 - atten));
 
-          let gray = Math.round(norm * 246 + localNoise);
+          let gray = Math.round(norm * (246 - scatterVeil) + scatterVeil * 0.55 + localNoise);
           if (gray < 4) gray = 4;
           if (gray > 250) gray = 250;
 
@@ -630,7 +756,11 @@
       drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.88)";
       drrOutCtx.font = "600 11px monospace";
       drrOutCtx.textAlign = "right";
-      drrOutCtx.fillText(`${kvp} kVp · ${mas} mAs · ${sid} cm`, DRR_W - 12, DRR_H - 10);
+      drrOutCtx.fillText(
+        `${kvp} kVp · ${mas} mAs · ${sid} cm · ${Math.round(bodyFactor * 100)}%`,
+        DRR_W - 12,
+        DRR_H - 10
+      );
       drrOutCtx.textAlign = "left";
 
       return { relExposure, ei };
@@ -644,7 +774,7 @@
     }
     animate();
 
-    // Cargar esqueleto 3D una sola vez
+    // Cargar esqueleto 3D + contorno corporal CC0
     loadSkeletonOnce()
       .then((origScene) => {
         if (destroyed) return;
@@ -666,6 +796,18 @@
       .catch(() => {
         if (destroyed) return;
         loadingBadge.textContent = "No se pudo cargar el modelo 3D.";
+      });
+
+    loadBodyContourOnce()
+      .then((bodyData) => {
+        if (destroyed) return;
+        bodyHolder.add(bodyData.scene);
+        if (currentProj && currentSim) {
+          applyBodyHabitusAndPose(THREE, bodyHolder, bodyData, currentProj, currentSim);
+        }
+      })
+      .catch(() => {
+        // Silencioso: el esqueleto 3D sigue funcionando si fallara el contorno
       });
 
     return {

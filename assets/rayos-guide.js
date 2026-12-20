@@ -1228,14 +1228,23 @@
       return catalog.find((p) => p.id === selectedId) || catalog[0] || null;
     }
 
+    function getHabitusFactor(h) {
+      if (h === "slim") return 0.82;
+      if (h === "large") return 1.26;
+      return 1.0;
+    }
+
     function syncSimToOptimum(proj) {
       if (!proj) return;
       const t = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 70, mas: 10 };
+      const bf = getHabitusFactor(habitus);
       simState = {
         kvp: Number(t.kvp) || 70,
         mas: Number(t.mas) || 10,
         sid: Number(proj.sid) || 100,
-        rotation: 0
+        rotation: 0,
+        bodyFactor: bf,
+        bodyRef: bf
       };
     }
 
@@ -1475,6 +1484,18 @@
         simState.rotation = v;
         refreshSimulator();
       });
+      const slBody = makeSlider(
+        "Contextura corporal",
+        75,
+        135,
+        1,
+        Math.round((simState.bodyFactor || 1.0) * 100),
+        "%",
+        (v) => {
+          simState.bodyFactor = v / 100;
+          refreshSimulator();
+        }
+      );
       simCard.appendChild(slidersWrap);
 
       if (global.Rayos3D) {
@@ -1527,6 +1548,9 @@
         slSid.valEl.textContent = simState.sid + " cm";
         slRot.inp.value = "0";
         slRot.valEl.textContent = "0 °";
+        const pctBody = Math.round((simState.bodyFactor || 1.0) * 100);
+        slBody.inp.value = String(pctBody);
+        slBody.valEl.textContent = pctBody + " %";
         refreshSimulator();
       });
 
