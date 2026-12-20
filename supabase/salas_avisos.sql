@@ -227,6 +227,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth, extensions
 AS $$
+#variable_conflict use_column
 DECLARE
   v_uid UUID := auth.uid();
   v_room public.rooms;
@@ -242,8 +243,8 @@ BEGIN
 
   -- Revisar bloqueo anti-fuerza bruta
   SELECT * INTO v_attempt
-  FROM public.room_pin_attempts
-  WHERE user_id = v_uid
+  FROM public.room_pin_attempts rpa
+  WHERE rpa.user_id = v_uid
   FOR UPDATE;
 
   IF FOUND AND v_attempt.locked_until IS NOT NULL AND v_attempt.locked_until > now() THEN
@@ -253,9 +254,9 @@ BEGIN
 
   -- Bloquear fila de la sala para evitar carreras simultáneas
   SELECT * INTO v_room
-  FROM public.rooms
-  WHERE code = upper(btrim(COALESCE(p_room_code, '')))
-    AND active = true
+  FROM public.rooms r
+  WHERE r.code = upper(btrim(COALESCE(p_room_code, '')))
+    AND r.active = true
   FOR UPDATE;
 
   IF NOT FOUND THEN
@@ -267,11 +268,11 @@ BEGIN
   END IF;
 
   -- Regla: si la sala ya está vinculada en otro equipo, NO se permite vincular otro
-  SELECT id INTO v_other_active
-  FROM public.room_terminals
-  WHERE room_id = v_room.id
-    AND active = true
-    AND auth_user_id <> v_uid;
+  SELECT rt.id INTO v_other_active
+  FROM public.room_terminals rt
+  WHERE rt.room_id = v_room.id
+    AND rt.active = true
+    AND rt.auth_user_id <> v_uid;
 
   IF v_other_active IS NOT NULL THEN
     RAISE EXCEPTION 'La sala % ya está vinculada en otro equipo. Solo el administrador puede desvincularla.', v_room.name;
@@ -279,8 +280,8 @@ BEGIN
 
   -- Validar clave de 4 dígitos
   SELECT * INTO v_pin_row
-  FROM public.room_pins
-  WHERE room_id = v_room.id;
+  FROM public.room_pins rp
+  WHERE rp.room_id = v_room.id;
 
   IF p_pin IS NULL
      OR v_pin_row.pin_hash IS NULL
