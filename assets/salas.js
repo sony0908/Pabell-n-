@@ -14,6 +14,11 @@
     return code === "ECO_3" || code === "ECO_2_PED" || code.indexOf("ECO") === 0;
   }
 
+  function isRayosRoom(code) {
+    if (!code) return false;
+    return code.indexOf("RAYOS") === 0 || code === "RX";
+  }
+
   async function init() {
     const sidebar = document.getElementById("sidebar");
     const overlay = document.getElementById("overlay");
@@ -26,12 +31,14 @@
     const viewUnlinked = document.getElementById("view-salas-unlinked");
     const viewAnexos = document.getElementById("view-anexos");
     const viewScaner = document.getElementById("view-scaner");
+    const viewRayos = document.getElementById("view-rayos");
     const viewGeneric = document.getElementById("view-room-generic");
     const genericTitle = document.getElementById("generic-room-title");
     const btnOpenDock = document.getElementById("btnOpenDockFromStage");
 
     let directoryInitialized = false;
     let scanerInstance = null;
+    let rayosInstance = null;
     let dockInstance = null;
 
     const setSidebar = (open) => {
@@ -60,6 +67,7 @@
       viewUnlinked.classList.add("hidden");
       viewAnexos.classList.add("hidden");
       viewScaner.classList.add("hidden");
+      viewRayos.classList.add("hidden");
       viewGeneric.classList.add("hidden");
       btnMenu.classList.add("hidden");
       btnConfig.classList.add("hidden");
@@ -70,6 +78,11 @@
       if (code !== "SCANER" && scanerInstance) {
         scanerInstance.destroy();
         scanerInstance = null;
+      }
+
+      if (!isRayosRoom(code) && rayosInstance) {
+        rayosInstance.destroy();
+        rayosInstance = null;
       }
 
       if (!room) {
@@ -91,6 +104,17 @@
         return;
       }
 
+      if (isRayosRoom(code)) {
+        viewRayos.classList.remove("hidden");
+        topbarBrand.textContent = "Imagenología · " + name;
+        document.title = name + " — Guía de Rayos";
+        footerEl.textContent = "Guía de Rayos local y editable · Exportable en JSON entre salas";
+        if (!rayosInstance && window.RayosGuide) {
+          rayosInstance = window.RayosGuide.mount(viewRayos);
+        }
+        return;
+      }
+
       if (isEcoRoom(code)) {
         if (!directoryInitialized && window.LocalDirectory) {
           window.LocalDirectory.init({ onOpenAnexos: () => setSidebar(false) });
@@ -105,7 +129,7 @@
         return;
       }
 
-      // Rayos 3, Rayos 4, Rayos 5, Admisión u otras salas sin Anexos
+      // Admisión u otras salas futuras sin Anexos
       viewGeneric.classList.remove("hidden");
       genericTitle.textContent = name || "Sala";
       topbarBrand.textContent = "Imagenología · " + (name || "Sala");

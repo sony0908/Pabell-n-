@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/assets/admin-anexos.css">
   <link rel="stylesheet" href="/assets/rooms-dock.css">
   <link rel="stylesheet" href="/assets/scaner-tools.css">
+  <link rel="stylesheet" href="/assets/rayos-guide.css">
 </head>
 <body>
   <header class="topbar">
@@ -109,7 +110,10 @@
     <!-- Interfaz exclusiva de Scaner (TC): TFG, Contraste + Simulador, Dosis Efectiva -->
     <section id="view-scaner" class="hidden" aria-label="Herramientas clínicas de Scaner"></section>
 
-    <!-- Interfaz limpia para otras salas (Rayos 3, Rayos 4, Rayos 5, Admisión, etc.) -->
+    <!-- Interfaz exclusiva de Salas de Rayos (Rayos 3, 4, 5): Guía + Simulador de Fantomas -->
+    <section id="view-rayos" class="hidden" aria-label="Guía de radiografías y simulador de fantomas"></section>
+
+    <!-- Interfaz limpia para otras salas (Admisión, etc.) -->
     <section id="view-room-generic" class="room-stage hidden">
       <svg class="radiation-symbol" viewBox="0 0 512 512" aria-label="Símbolo de radiación">
         <circle cx="256" cy="256" r="250" fill="#facc15"></circle>
@@ -137,6 +141,7 @@
   <script src="/assets/supabase-client.js" defer></script>
   <script src="/assets/directory-local.js" defer></script>
   <script src="/assets/scaner-tools.js" defer></script>
+  <script src="/assets/rayos-guide.js" defer></script>
   <script src="/assets/rooms-dock.js" defer></script>
   <script src="/assets/salas.js" defer></script>
 </body>
