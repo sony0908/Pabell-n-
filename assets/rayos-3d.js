@@ -1,0 +1,535 @@
+/**
+ * Motor 3D Anatómico + Simulador DRR de Rayos X (Three.js + WebGL + BodyParts3D 3.0)
+ * - Modelo 3D real: /assets/models/skeleton.glb (242 huesos derivados de TC, CC BY-SA 2.1 Japan).
+ * - Panel izquierdo: Vista 3D interactiva (OrbitControls) con esqueleto anatómico, tubo RX,
+ *   haz colimado amarillo y detector/Bucky.
+ * - Panel derecho: Radiografía DRR en tiempo real por acumulación de atenuación ósea (WebGL Additive)
+ *   + curva física Beer-Lambert (kVp, mAs, DFI) + moteado cuántico real píxel a píxel.
+ * - Prevención estricta de XSS/CSP: 100% local ('self'), sin innerHTML ni CDNs externos.
+ */
+(function (global) {
+  "use strict";
+
+  const MODEL_URL = "/assets/models/skeleton.glb";
+  const DRR_W = 440;
+  const DRR_H = 330;
+
+  let sharedModelPromise = null;
+  let sharedModelScene = null;
+
+  // Coordenadas calibradas sobre skeleton.glb (Y: -2.05 pies a +2.05 cráneo, +Z anterior, -X derecha paciente)
+  function getRegionPreset(proj) {
+    const id = (proj && proj.id) || "";
+    const ph = (proj && proj.phantom) || "chest_pa";
+
+    if (id === "cervical-ap") {
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, label: "Columna Cervical AP" };
+    }
+    if (id === "cervical-lat") {
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, label: "Columna Cervical Lateral" };
+    }
+    if (id === "lumbar-ap") {
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, label: "Columna Lumbar AP" };
+    }
+    if (id === "lumbar-lat") {
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, label: "Columna Lumbar Lateral" };
+    }
+    if (id === "codo-ped") {
+      return { target: [-0.55, 0.56, -0.07], span: 0.28, azim: 90, elev: 0, pa: false, label: "Codo Lateral" };
+    }
+
+    switch (ph) {
+      case "chest_pa":
+        return {
+          target: [0, 1.06, -0.02],
+          span: 0.62,
+          azim: 0,
+          elev: 0,
+          pa: id === "torax-pa",
+          label: id === "torax-pa" ? "Tórax PA" : "Tórax AP"
+        };
+      case "chest_lat":
+        return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, label: "Tórax Lateral Izq." };
+      case "abdomen":
+        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, label: "Abdomen" };
+      case "spine_ap":
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, label: "Columna AP" };
+      case "spine_lat":
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, label: "Columna Lateral" };
+      case "pelvis":
+        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, label: "Pelvis AP" };
+      case "shoulder":
+        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, label: "Hombro AP" };
+      case "hand":
+        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, label: "Mano / Muñeca" };
+      case "knee_ap":
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, label: "Rodilla AP" };
+      case "knee_lat":
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 90, elev: -5, pa: false, label: "Rodilla Lateral" };
+      case "ankle":
+        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, label: "Tobillo Mortaja (15° RI)" };
+      case "foot":
+        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, label: "Pie Dorsoplantar" };
+      case "skull":
+        return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, label: "Cráneo / CPN Waters" };
+      default:
+        return { target: [0, 1.04, -0.02], span: 0.62, azim: 0, elev: 0, pa: false, label: "Región" };
+    }
+  }
+
+  function loadSkeletonOnce() {
+    if (sharedModelScene) return Promise.resolve(sharedModelScene);
+    if (sharedModelPromise) return sharedModelPromise;
+
+    const { GLTFLoader } = global.THREE_LIB;
+    const loader = new GLTFLoader();
+    sharedModelPromise = new Promise((resolve, reject) => {
+      loader.load(
+        MODEL_URL,
+        (gltf) => {
+          sharedModelScene = gltf.scene;
+          resolve(sharedModelScene);
+        },
+        undefined,
+        (err) => {
+          sharedModelPromise = null;
+          reject(err);
+        }
+      );
+    });
+    return sharedModelPromise;
+  }
+
+  function createEngine(setupHost, radHost) {
+    if (!global.THREE_LIB || !global.THREE_LIB.THREE) return null;
+    const { THREE, OrbitControls } = global.THREE_LIB;
+    const { el, clearNode } = global.ORClient;
+
+    let destroyed = false;
+    let modelLoaded = false;
+    let rafId = null;
+
+    // Estado actual para re-renderizar al cargar o mover sliders
+    let currentProj = null;
+    let currentOpt = null;
+    let currentSim = null;
+    let lastPresetKey = "";
+
+    // ================= PANEL IZQUIERDO: VISTA 3D POSICIONAMIENTO =================
+    clearNode(setupHost);
+    const setupCanvas = document.createElement("canvas");
+    setupCanvas.className = "rg-rad-canvas";
+    setupHost.appendChild(setupCanvas);
+
+    const loadingBadge = el("div", "rg-3d-badge", "Cargando modelo 3D anatómico (242 huesos)...");
+    setupHost.appendChild(loadingBadge);
+
+    const orbitHint = el("div", "rg-3d-hint", "Arrastra para rotar 3D · Rueda para zoom");
+    setupHost.appendChild(orbitHint);
+
+    let setupRenderer;
+    try {
+      setupRenderer = new THREE.WebGLRenderer({ canvas: setupCanvas, antialias: true, alpha: false });
+    } catch (_err) {
+      return null;
+    }
+    setupRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    setupRenderer.setSize(400, 300, false);
+    setupRenderer.setClearColor(0x070c18, 1);
+
+    const setupScene = new THREE.Scene();
+    const setupCam = new THREE.PerspectiveCamera(36, 4 / 3, 0.05, 30);
+    setupCam.position.set(1.1, 1.35, 1.75);
+
+    const controls = new OrbitControls(setupCam, setupCanvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 6.5;
+
+    // Iluminación clínica limpia
+    setupScene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    keyLight.position.set(2.5, 3.5, 3.0);
+    setupScene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rimLight.position.set(-2.5, 1.0, -2.5);
+    setupScene.add(rimLight);
+
+    // Piso sutil de sala RX
+    const gridHelper = new THREE.GridHelper(3.4, 14, 0x334155, 0x132038);
+    gridHelper.position.y = -2.06;
+    setupScene.add(gridHelper);
+
+    // Grupo del esqueleto en vista 3D (pivoteado en la región activa para rotar limpio)
+    const setupPivot = new THREE.Group();
+    const setupSkelWrap = new THREE.Group();
+    setupPivot.add(setupSkelWrap);
+    setupScene.add(setupPivot);
+
+    // Rig visual del Tubo RX + Haz colimado + Detector/Bucky
+    const rigGroup = new THREE.Group();
+    const tubeMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.5 });
+    const colMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 });
+    const tubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.24), tubeMat);
+    const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), colMat);
+    collimator.position.z = -0.14;
+    const tubeGroup = new THREE.Group();
+    tubeGroup.add(tubeHousing);
+    tubeGroup.add(collimator);
+    rigGroup.add(tubeGroup);
+
+    // Cono del haz colimado amarillo translúcido
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.13,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beamGeo = new THREE.ConeGeometry(0.28, 1.0, 4, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    beamGeo.rotateZ(Math.PI / 4);
+    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+    rigGroup.add(beamMesh);
+
+    // Línea del rayo central
+    const rayGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0.7),
+      new THREE.Vector3(0, 0, -0.5)
+    ]);
+    const rayLine = new THREE.Line(
+      rayGeo,
+      new THREE.LineBasicMaterial({ color: 0xfacc15 })
+    );
+    rigGroup.add(rayLine);
+
+    // Detector / Bucky verde esmeralda
+    const detMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.64, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x065f46, emissiveIntensity: 0.6, roughness: 0.5 })
+    );
+    const detFrame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.54, 0.64, 0.028)),
+      new THREE.LineBasicMaterial({ color: 0x10b981 })
+    );
+    const detGroup = new THREE.Group();
+    detGroup.add(detMesh);
+    detGroup.add(detFrame);
+    rigGroup.add(detGroup);
+    setupScene.add(rigGroup);
+
+    // ================= PANEL DERECHO: RADIOGRAFÍA DRR EN WEBGL =================
+    clearNode(radHost);
+    const drrOutCanvas = document.createElement("canvas");
+    drrOutCanvas.width = DRR_W;
+    drrOutCanvas.height = DRR_H;
+    drrOutCanvas.className = "rg-rad-canvas";
+    radHost.appendChild(drrOutCanvas);
+    const drrOutCtx = drrOutCanvas.getContext("2d");
+
+    // Renderer offscreen WebGL para acumular atenuación ósea real
+    const drrWebglCanvas = document.createElement("canvas");
+    drrWebglCanvas.width = DRR_W;
+    drrWebglCanvas.height = DRR_H;
+    const drrRenderer = new THREE.WebGLRenderer({
+      canvas: drrWebglCanvas,
+      antialias: false,
+      preserveDrawingBuffer: true,
+      alpha: false
+    });
+    drrRenderer.setPixelRatio(1);
+    drrRenderer.setSize(DRR_W, DRR_H, false);
+    drrRenderer.setClearColor(0x000000, 1);
+
+    const drrScene = new THREE.Scene();
+    const drrCam = new THREE.OrthographicCamera(-0.6, 0.6, 0.45, -0.45, 0.05, 12);
+    const drrPivot = new THREE.Group();
+    const drrSkelWrap = new THREE.Group();
+    drrPivot.add(drrSkelWrap);
+    drrScene.add(drrPivot);
+
+    // Shader de atenuación ósea (acumula cortical en bordes rasantes + trabécula interior)
+    const xrayMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uBoneWeight: { value: 0.22 }
+      },
+      vertexShader: [
+        "varying vec3 vNormalView;",
+        "void main() {",
+        "  vNormalView = normalize(normalMatrix * normal);",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform float uBoneWeight;",
+        "varying vec3 vNormalView;",
+        "void main() {",
+        "  float ndotv = abs(vNormalView.z);",
+        "  float cortex = pow(1.0 - ndotv, 1.65) * 0.42;",
+        "  float trab = (0.14 + 0.16 * ndotv) * uBoneWeight;",
+        "  float density = clamp(trab + cortex * uBoneWeight * 1.4, 0.02, 0.45);",
+        "  gl_FragColor = vec4(density, density, density, 1.0);",
+        "}"
+      ].join("\n"),
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+
+    // Buffer reusable para readPixels
+    const pixelBuf = new Uint8Array(DRR_W * DRR_H * 4);
+    const outImgData = drrOutCtx.createImageData(DRR_W, DRR_H);
+
+    // Materiales para la vista 3D anatómica
+    const bone3DMat = new THREE.MeshStandardMaterial({
+      color: 0xe6dcc8,
+      roughness: 0.55,
+      metalness: 0.05
+    });
+
+    function positionRigAndCameras(proj, simState, resetOrbit) {
+      const preset = getRegionPreset(proj);
+      const tx = preset.target[0];
+      const ty = preset.target[1];
+      const tz = preset.target[2];
+
+      // Pivotear ambos esqueletos en el centro anatómico de la región
+      setupPivot.position.set(tx, ty, tz);
+      setupSkelWrap.position.set(-tx, -ty, -tz);
+      drrPivot.position.set(tx, ty, tz);
+      drrSkelWrap.position.set(-tx, -ty, -tz);
+
+      // Rotación del fantoma (slider de rotación del usuario)
+      const rotRad = ((Number(simState.rotation) || 0) * Math.PI) / 180;
+      setupPivot.rotation.set(0, rotRad, 0);
+      drrPivot.rotation.set(0, rotRad, 0);
+
+      // Dirección del haz (azimut + elevación por proyección + angulación del RC)
+      const azimDeg = preset.azim;
+      const rcAngle = Number(proj.angle) || 0;
+      const elevDeg = preset.elev + (preset.elev === 0 ? -rcAngle * 0.65 : 0);
+
+      const azRad = (azimDeg * Math.PI) / 180;
+      const elRad = (elevDeg * Math.PI) / 180;
+      const dist = 2.6;
+
+      // Vector unitario hacia la cámara DRR (lado del tubo en AP; en PA invertimos tubo en 3D)
+      const dir = new THREE.Vector3(
+        Math.sin(azRad) * Math.cos(elRad),
+        Math.sin(elRad),
+        Math.cos(azRad) * Math.cos(elRad)
+      ).normalize();
+
+      // Cámara DRR ortográfica encuadrada exactamente en la región
+      const span = preset.span;
+      const aspect = DRR_W / DRR_H;
+      drrCam.left = -span * aspect;
+      drrCam.right = span * aspect;
+      drrCam.top = span;
+      drrCam.bottom = -span;
+      drrCam.updateProjectionMatrix();
+      drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
+      drrCam.lookAt(tx, ty, tz);
+
+      // Posicionar rig 3D (tubo + haz + detector) alrededor del punto objetivo
+      const sidScale = Math.max(0.55, Math.min(1.35, (Number(simState.sid) || 100) / 120));
+      const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
+      const tubeDist = 0.72 * sidScale + 0.35;
+      const detDist = 0.36;
+
+      rigGroup.position.set(tx, ty, tz);
+      rigGroup.lookAt(tx + tubeDir.x, ty + tubeDir.y, tz + tubeDir.z);
+
+      tubeGroup.position.set(0, 0, tubeDist);
+      detGroup.position.set(0, 0, -detDist);
+      const detScale = Math.max(0.45, Math.min(1.2, span * 1.65));
+      detGroup.scale.set(detScale, detScale, 1);
+
+      const totalBeamLen = tubeDist + detDist;
+      beamMesh.scale.set(detScale, detScale, totalBeamLen);
+      beamMesh.position.set(0, 0, (tubeDist - detDist) / 2);
+
+      // Encuadrar cámara orbital solo al cambiar de proyección
+      const presetKey = (proj.id || "") + "|" + preset.label;
+      if (resetOrbit || presetKey !== lastPresetKey) {
+        lastPresetKey = presetKey;
+        controls.target.set(tx, ty, tz);
+        const orbitDist = Math.max(0.95, span * 3.1);
+        setupCam.position.set(
+          tx + dir.x * orbitDist * 0.72 + 0.55 * orbitDist,
+          ty + 0.25 * orbitDist,
+          tz + dir.z * orbitDist * 0.85
+        );
+        controls.update();
+      }
+    }
+
+    function renderDrrFrame(proj, optTech, simState) {
+      const optKvp = Math.max(35, Number(optTech.kvp) || 70);
+      const optMas = Math.max(0.5, Number(optTech.mas) || 10);
+      const optSid = Math.max(60, Number(proj.sid) || 100);
+
+      const kvp = Math.max(35, Number(simState.kvp) || optKvp);
+      const mas = Math.max(0.2, Number(simState.mas) || optMas);
+      const sid = Math.max(60, Number(simState.sid) || optSid);
+
+      const kvpRatio = kvp / optKvp;
+      const masRatio = mas / optMas;
+      const sidRatio = optSid / sid;
+      const relExposure = Math.pow(kvpRatio, 4) * masRatio * Math.pow(sidRatio, 2);
+      const ei = Math.round(350 * relExposure);
+
+      if (!modelLoaded) {
+        // Estado de carga limpio mientras llega skeleton.glb
+        drrOutCtx.fillStyle = "#050811";
+        drrOutCtx.fillRect(0, 0, DRR_W, DRR_H);
+        drrOutCtx.fillStyle = "#94a3b8";
+        drrOutCtx.font = "600 13px system-ui, sans-serif";
+        drrOutCtx.textAlign = "center";
+        drrOutCtx.fillText("Cargando fantoma 3D anatómico...", DRR_W / 2, DRR_H / 2);
+        drrOutCtx.textAlign = "left";
+        return { relExposure, ei };
+      }
+
+      // Render WebGL de densidad ósea acumulada
+      xrayMaterial.uniforms.uBoneWeight.value = 0.26;
+      drrRenderer.render(drrScene, drrCam);
+
+      const gl = drrRenderer.getContext();
+      gl.readPixels(0, 0, DRR_W, DRR_H, gl.RGBA, gl.UNSIGNED_BYTE, pixelBuf);
+
+      // Post-proceso Beer-Lambert + contraste por kVp + ruido cuántico real por mAs/DFI
+      const muBone = 2.65 * Math.pow(optKvp / kvp, 1.35);
+      const photonFactor = Math.max(0.12, relExposure);
+      const noiseAmp = Math.min(44, 7.2 / Math.sqrt(photonFactor));
+      const dst = outImgData.data;
+
+      let seed =
+        (Math.round(kvp * 10) * 73856093) ^
+        (Math.round(mas * 10) * 19349663) ^
+        (Math.round(sid) * 83492791);
+
+      // readPixels viene invertido verticalmente (y=0 abajo)
+      for (let y = 0; y < DRR_H; y += 1) {
+        const srcRow = (DRR_H - 1 - y) * DRR_W * 4;
+        const dstRow = y * DRR_W * 4;
+        for (let x = 0; x < DRR_W; x += 1) {
+          const si = srcRow + x * 4;
+          const di = dstRow + x * 4;
+
+          const dBone = pixelBuf[si] / 255;
+          // Tejido blando sutil alrededor del hueso para sensación radiográfica realista
+          const dSoft = dBone > 0.01 ? 0.22 : 0.0;
+
+          const atten = Math.exp(-(muBone * dBone + 0.55 * dSoft));
+          const transmitted = relExposure * atten;
+
+          // Negativo radiográfico digital con curva S suave
+          const norm = 1 - transmitted / (transmitted + 0.36);
+
+          seed = (seed * 1664525 + 1013904223) | 0;
+          const rand = (seed >>> 16) / 32768 - 1;
+          const localNoise = rand * noiseAmp * (0.35 + 0.65 * (1 - atten));
+
+          let gray = Math.round(norm * 246 + localNoise);
+          if (gray < 4) gray = 4;
+          if (gray > 250) gray = 250;
+
+          dst[di] = Math.max(0, gray - 3);
+          dst[di + 1] = gray;
+          dst[di + 2] = Math.min(255, gray + 6);
+          dst[di + 3] = 255;
+        }
+      }
+
+      drrOutCtx.putImageData(outImgData, 0, 0);
+
+      // Viñeta de colimación
+      const vig = drrOutCtx.createRadialGradient(DRR_W / 2, DRR_H / 2, DRR_H * 0.36, DRR_W / 2, DRR_H / 2, DRR_W * 0.62);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(0,0,0,0.44)");
+      drrOutCtx.fillStyle = vig;
+      drrOutCtx.fillRect(0, 0, DRR_W, DRR_H);
+
+      // Marca de plomo "D"
+      drrOutCtx.fillStyle = "#facc15";
+      drrOutCtx.font = "bold 16px system-ui, sans-serif";
+      drrOutCtx.fillText("D", 14, 24);
+
+      // Datos técnicos estilo PACS + atribución discreta
+      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.72)";
+      drrOutCtx.font = "500 9.5px system-ui, sans-serif";
+      drrOutCtx.fillText("DRR 3D · BodyParts3D (CC BY-SA)", 12, DRR_H - 10);
+
+      drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.88)";
+      drrOutCtx.font = "600 11px monospace";
+      drrOutCtx.textAlign = "right";
+      drrOutCtx.fillText(`${kvp} kVp · ${mas} mAs · ${sid} cm`, DRR_W - 12, DRR_H - 10);
+      drrOutCtx.textAlign = "left";
+
+      return { relExposure, ei };
+    }
+
+    function animate() {
+      if (destroyed) return;
+      rafId = global.requestAnimationFrame(animate);
+      controls.update();
+      setupRenderer.render(setupScene, setupCam);
+    }
+    animate();
+
+    // Cargar esqueleto 3D una sola vez
+    loadSkeletonOnce()
+      .then((origScene) => {
+        if (destroyed) return;
+
+        const cloneSetup = origScene.clone(true);
+        cloneSetup.traverse((obj) => {
+          if (obj.isMesh) obj.material = bone3DMat;
+        });
+        setupSkelWrap.add(cloneSetup);
+
+        const cloneDrr = origScene.clone(true);
+        cloneDrr.traverse((obj) => {
+          if (obj.isMesh) obj.material = xrayMaterial;
+        });
+        drrSkelWrap.add(cloneDrr);
+
+        modelLoaded = true;
+        loadingBadge.classList.add("hidden");
+
+        if (currentProj && currentOpt && currentSim) {
+          positionRigAndCameras(currentProj, currentSim, true);
+          renderDrrFrame(currentProj, currentOpt, currentSim);
+        }
+      })
+      .catch(() => {
+        if (destroyed) return;
+        loadingBadge.textContent = "No se pudo cargar el modelo 3D.";
+      });
+
+    return {
+      update(proj, optTech, simState) {
+        currentProj = proj;
+        currentOpt = optTech;
+        currentSim = simState;
+        positionRigAndCameras(proj, simState, false);
+        return renderDrrFrame(proj, optTech, simState);
+      },
+      destroy() {
+        destroyed = true;
+        if (rafId) global.cancelAnimationFrame(rafId);
+        controls.dispose();
+        setupRenderer.dispose();
+        drrRenderer.dispose();
+        xrayMaterial.dispose();
+        bone3DMat.dispose();
+      }
+    };
+  }
+
+  global.Rayos3D = Object.freeze({ createEngine });
+})(window);

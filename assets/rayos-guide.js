@@ -1148,6 +1148,7 @@
     let selectedId = catalog[0] ? catalog[0].id : null;
     let habitus = "std"; // "slim" | "std" | "large"
     let simState = { kvp: 115, mas: 2.5, sid: 180, rotation: 0 };
+    let engine3d = null;
 
     clearNode(container);
     const wrap = el("div", "rg-wrap");
@@ -1282,6 +1283,10 @@
     }
 
     function renderDetail() {
+      if (engine3d) {
+        engine3d.destroy();
+        engine3d = null;
+      }
       clearNode(detailPanel);
       const proj = getSelectedProj();
       if (!proj) {
@@ -1472,15 +1477,22 @@
       });
       simCard.appendChild(slidersWrap);
 
+      if (global.Rayos3D) {
+        engine3d = global.Rayos3D.createEngine(setupStage, radStage);
+      }
+
       function refreshSimulator() {
-        if (global.RayosPhantoms) {
+        let simOut;
+        if (engine3d) {
+          simOut = engine3d.update(proj, optTech, simState);
+        } else if (global.RayosPhantoms) {
           global.RayosPhantoms.renderSetup(setupStage, proj, simState);
+          simOut = global.RayosPhantoms.renderRadiograph(radStage, proj, optTech, simState);
         } else {
           renderSetupSvg(setupStage, proj, simState);
+          simOut = renderRadiographSvg(radStage, proj, optTech, simState);
         }
-        const { relExposure, ei } = global.RayosPhantoms
-          ? global.RayosPhantoms.renderRadiograph(radStage, proj, optTech, simState)
-          : renderRadiographSvg(radStage, proj, optTech, simState);
+        const { relExposure, ei } = simOut;
 
         eiBar.classList.remove("is-ok", "is-warn", "is-bad");
         const absRot = Math.abs(simState.rotation);
@@ -1822,6 +1834,10 @@
 
     return {
       destroy() {
+        if (engine3d) {
+          engine3d.destroy();
+          engine3d = null;
+        }
         clearNode(container);
       }
     };
