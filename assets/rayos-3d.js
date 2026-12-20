@@ -100,6 +100,137 @@
     return sharedModelPromise;
   }
 
+  // Clasificación anatómica de las 242 mallas nombradas de BodyParts3D
+  const HAND_KEYS = ["scaphoid", "lunate", "triquetral", "pisiform", "trapezium", "trapezoid", "capitate", "hamate", "metacarpal", "thumb", "index-finger", "middle-finger", "ring-finger", "little-finger"];
+  const FOOT_KEYS = ["talus", "calcaneus", "navicular", "cuboid", "cuneiform", "metatarsal", "toe", "sesamoid-bones-of-the-foot"];
+
+  function classifyBone(rawName) {
+    const n = (rawName || "").toLowerCase();
+    const isRight = n.indexOf("right-") === 0;
+    const isLeft = n.indexOf("left-") === 0;
+    const side = isRight ? "R" : isLeft ? "L" : "C";
+
+    const isHand = HAND_KEYS.some((k) => n.indexOf(k) !== -1);
+    const isFoot = FOOT_KEYS.some((k) => n.indexOf(k) !== -1);
+    const isForearm = n.indexOf("radius") !== -1 || n.indexOf("ulna") !== -1;
+    const isHumerus = n.indexOf("humerus") !== -1;
+    const isUpperLimb = isHumerus || isForearm || isHand;
+
+    const isLowerLeg = n.indexOf("tibia") !== -1 || n.indexOf("fibula") !== -1 || isFoot;
+    const isFemur = n.indexOf("femur") !== -1 || n.indexOf("patella") !== -1;
+    const isLowerLimb = isFemur || isLowerLeg;
+
+    return { side, isHumerus, isForearm, isHand, isUpperLimb, isFemur, isLowerLeg, isFoot, isLowerLimb };
+  }
+
+  // Envuelve cada esqueleto clonado con pivotes articulares reales para codo, rodilla y hombros
+  function buildArticulatedRig(THREE, origScene, material) {
+    const root = new THREE.Group();
+    const staticGroup = new THREE.Group();
+    root.add(staticGroup);
+
+    // Pivotes articulares en coordenadas exactas de skeleton.glb
+    const rShoulder = new THREE.Group();
+    rShoulder.position.set(-0.44, 1.26, -0.09);
+    const lShoulder = new THREE.Group();
+    lShoulder.position.set(0.44, 1.26, -0.09);
+
+    const rElbow = new THREE.Group();
+    rElbow.position.set(-0.55 - -0.44, 0.56 - 1.26, -0.07 - -0.09); // relativo a rShoulder
+    rShoulder.add(rElbow);
+
+    const rKnee = new THREE.Group();
+    rKnee.position.set(-0.20, -1.03, -0.09);
+
+    root.add(rShoulder);
+    root.add(lShoulder);
+    root.add(rKnee);
+
+    const entries = [];
+    const clone = origScene.clone(true);
+    const meshes = [];
+    clone.traverse((obj) => {
+      if (obj.isMesh) meshes.push(obj);
+    });
+
+    meshes.forEach((mesh) => {
+      mesh.material = material;
+      const info = classifyBone(mesh.name);
+      entries.push({ mesh, info });
+
+      if (info.side === "R" && (info.isForearm || info.isHand)) {
+        mesh.position.set(0.55, -0.56, 0.07);
+        rElbow.add(mesh);
+      } else if (info.side === "R" && info.isHumerus) {
+        mesh.position.set(0.44, -1.26, 0.09);
+        rShoulder.add(mesh);
+      } else if (info.side === "L" && info.isUpperLimb) {
+        mesh.position.set(-0.44, -1.26, 0.09);
+        lShoulder.add(mesh);
+      } else if (info.side === "R" && info.isLowerLeg) {
+        mesh.position.set(0.20, 1.03, 0.09);
+        rKnee.add(mesh);
+      } else {
+        staticGroup.add(mesh);
+      }
+    });
+
+    return { root, entries, joints: { rShoulder, lShoulder, rElbow, rKnee } };
+  }
+
+  function applyPoseAndIsolation(rig, proj, isolateContralateral) {
+    if (!rig) return;
+    const ph = (proj && proj.phantom) || "chest_pa";
+    const id = (proj && proj.id) || "";
+    const { rShoulder, lShoulder, rElbow, rKnee } = rig.joints;
+
+    // 1. Resetear articulaciones a posición anatómica neutra
+    rShoulder.rotation.set(0, 0, 0);
+    lShoulder.rotation.set(0, 0, 0);
+    rElbow.rotation.set(0, 0, 0);
+    rKnee.rotation.set(0, 0, 0);
+
+    // 2. Aplicar postura articular real según proyección
+    if (ph === "chest_lat") {
+      // Elevar ambos brazos hacia adelante y arriba para despejar campos pulmonares
+      rShoulder.rotation.x = (-145 * Math.PI) / 180;
+      lShoulder.rotation.x = (-145 * Math.PI) / 180;
+    } else if (ph === "chest_pa") {
+      // Separar ligeramente brazos hacia afuera/adelante despejando campos pulmonares
+      rShoulder.rotation.z = (-16 * Math.PI) / 180;
+      lShoulder.rotation.z = (16 * Math.PI) / 180;
+    } else if (id === "codo-ped") {
+      // Codo flexionado a 90° exactos (antebrazo hacia adelante +Z)
+      rElbow.rotation.x = (-90 * Math.PI) / 180;
+    } else if (ph === "knee_lat") {
+      // Rodilla flexionada 25° hacia atrás (-Z)
+      rKnee.rotation.x = (25 * Math.PI) / 180;
+    }
+
+    // 3. Aislamiento unilateral para evitar superposición del miembro contralateral o tronco
+    const isRightLowerOnly =
+      ph === "knee_ap" || ph === "knee_lat" || ph === "ankle" || ph === "foot";
+    const isRightUpperOnly = ph === "hand" || id === "codo-ped";
+    const isRightShoulder = ph === "shoulder";
+
+    rig.entries.forEach(({ mesh, info }) => {
+      if (!isolateContralateral) {
+        mesh.visible = true;
+        return;
+      }
+      if (isRightLowerOnly) {
+        mesh.visible = info.side === "R" && info.isLowerLimb;
+      } else if (isRightUpperOnly) {
+        mesh.visible = info.side === "R" && info.isUpperLimb;
+      } else if (isRightShoulder) {
+        // Ocultar brazo izquierdo para mantener limpia la región escapulohumeral derecha
+        mesh.visible = !(info.side === "L" && info.isUpperLimb);
+      } else {
+        mesh.visible = true;
+      }
+    });
+  }
+
   function createEngine(setupHost, radHost) {
     if (!global.THREE_LIB || !global.THREE_LIB.THREE) return null;
     const { THREE, OrbitControls } = global.THREE_LIB;
@@ -114,6 +245,8 @@
     let currentOpt = null;
     let currentSim = null;
     let lastPresetKey = "";
+    let setupRig = null;
+    let drrRig = null;
 
     // ================= PANEL IZQUIERDO: VISTA 3D POSICIONAMIENTO =================
     clearNode(setupHost);
@@ -291,6 +424,9 @@
     });
 
     function positionRigAndCameras(proj, simState, resetOrbit) {
+      applyPoseAndIsolation(setupRig, proj, false);
+      applyPoseAndIsolation(drrRig, proj, true);
+
       const preset = getRegionPreset(proj);
       const tx = preset.target[0];
       const ty = preset.target[1];
@@ -486,17 +622,11 @@
       .then((origScene) => {
         if (destroyed) return;
 
-        const cloneSetup = origScene.clone(true);
-        cloneSetup.traverse((obj) => {
-          if (obj.isMesh) obj.material = bone3DMat;
-        });
-        setupSkelWrap.add(cloneSetup);
+        setupRig = buildArticulatedRig(THREE, origScene, bone3DMat);
+        setupSkelWrap.add(setupRig.root);
 
-        const cloneDrr = origScene.clone(true);
-        cloneDrr.traverse((obj) => {
-          if (obj.isMesh) obj.material = xrayMaterial;
-        });
-        drrSkelWrap.add(cloneDrr);
+        drrRig = buildArticulatedRig(THREE, origScene, xrayMaterial);
+        drrSkelWrap.add(drrRig.root);
 
         modelLoaded = true;
         loadingBadge.classList.add("hidden");
