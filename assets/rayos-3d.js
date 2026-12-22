@@ -29,30 +29,47 @@
   function getRegionPreset(proj) {
     const id = (proj && proj.id) || "";
     const ph = (proj && proj.phantom) || "chest_pa";
+    const mode = (proj && proj.mode) || "";
+    const isTableFree = mode === "Table_Free";
 
     if (ph === "whole_spine_ap" || id === "stitch-spine-ap") {
-      return { target: [0, 0.78, -0.08], span: 1.02, azim: 0, elev: 0, pa: false, colW: 0.78, colH: 0.96, detDist: 0.45, oidCm: 14, stitching: true, segments: 3, label: "Columna Total AP (Auto-Paste)" };
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 0, elev: 0, pa: false, colW: 0.78, colH: 0.96, detDist: 0.45, oidCm: 14, stitching: true, segments: 3, label: "Columna Total AP/PA (Auto Image Paste)" };
     }
     if (ph === "whole_spine_lat" || id === "stitch-spine-lat") {
-      return { target: [0, 0.78, -0.08], span: 1.02, azim: 90, elev: 0, pa: false, colW: 0.76, colH: 0.96, detDist: 0.50, oidCm: 22, stitching: true, segments: 3, label: "Columna Total Lat (Auto-Paste)" };
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 90, elev: 0, pa: false, colW: 0.76, colH: 0.96, detDist: 0.50, oidCm: 22, stitching: true, segments: 3, label: "Columna Total Lat (Auto Image Paste)" };
     }
     if (ph === "long_legs_ap" || id === "stitch-eeii") {
-      return { target: [0, -0.92, -0.08], span: 1.15, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.45, oidCm: 12, stitching: true, segments: 3, label: "Telemetría EEII (Auto-Paste)" };
+      return { target: [0, -0.92, -0.08], span: 1.15, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.45, oidCm: 12, stitching: true, segments: 3, label: "Telemetría EEII (Auto Image Paste)" };
     }
     if (id === "cervical-ap") {
-      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, colW: 0.54, colH: 0.68, detDist: 0.28, oidCm: 10, label: "Columna Cervical AP" };
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, colW: 0.54, colH: 0.68, detDist: 0.28, oidCm: 10, label: "Columna Cervical AP (+15°)" };
     }
     if (id === "cervical-lat") {
       return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, colW: 0.54, colH: 0.68, detDist: 0.48, oidCm: 20, label: "Columna Cervical Lateral" };
     }
+    if (id === "dorsal-ap") {
+      return { target: [0, 0.96, -0.08], span: 0.50, azim: 0, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.36, oidCm: 14, label: "Columna Dorsal AP" };
+    }
+    if (id === "dorsal-lat") {
+      return { target: [0, 0.96, -0.08], span: 0.50, azim: 90, elev: 0, pa: false, colW: 0.70, colH: 0.94, detDist: 0.48, oidCm: 22, label: "Columna Dorsal Lateral" };
+    }
     if (id === "lumbar-ap") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: true, label: "Columna Lumbar AP" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: isTableFree, label: "Columna Lumbar AP" };
     }
     if (id === "lumbar-lat") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: true, tableLateral: "left", label: "Columna Lumbar Lateral" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: isTableFree, tableLateral: isTableFree ? "left" : null, label: "Columna Lumbar Lateral" };
+    }
+    if (id === "craneo-caldwell") {
+      return { target: [0, 1.84, -0.02], span: 0.30, azim: 0, elev: 15, pa: true, colW: 0.58, colH: 0.70, detDist: 0.28, oidCm: 10, label: "Cráneo / CPN Caldwell (-15°)" };
+    }
+    if (id === "hombro-y") {
+      return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 52, elev: 0, pa: true, colW: 0.68, colH: 0.56, detDist: 0.34, oidCm: 12, label: "Hombro Y Escapular" };
+    }
+    if (id === "rodilla-rosenberg") {
+      return { target: [-0.21, -1.03, -0.08], span: 0.34, azim: 0, elev: 10, pa: true, colW: 0.60, colH: 0.70, detDist: 0.24, oidCm: 7, label: "Rodilla Rosenberg (PA 45°, -10°)" };
     }
     if (id === "codo-ped") {
-      return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, colW: 0.44, colH: 0.56, detDist: 0.16, oidCm: 4, label: "Codo Lateral 90°" };
+      return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, colW: 0.44, colH: 0.56, detDist: 0.16, oidCm: 4, label: "Antebrazo / Codo Lateral 90°" };
     }
 
     switch (ph) {
@@ -67,29 +84,29 @@
           colH: 0.94,
           detDist: 0.36,
           oidCm: 12,
-          table: id === "torax-ap" || id === "torax-ped",
-          label: id === "torax-pa" ? "Tórax PA" : "Tórax AP"
+          table: isTableFree || id === "torax-ap",
+          label: id === "torax-pa" ? "Tórax PA" : "Tórax AP (Camilla)"
         };
       case "chest_lat":
         return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, colW: 0.82, colH: 0.94, detDist: 0.48, oidCm: 20, label: "Tórax Lateral Izq." };
       case "abdomen":
-        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.36, oidCm: 14, table: id === "abdomen-decubito", label: id === "abdomen-decubito" ? "Abdomen Decúbito" : "Abdomen de Pie" };
+        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.36, oidCm: 14, table: isTableFree || id === "abdomen-decubito", label: id === "abdomen-decubito" ? "Abdomen Decúbito" : "Abdomen de Pie" };
       case "spine_ap":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: true, label: "Columna AP" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: isTableFree, label: "Columna AP" };
       case "spine_lat":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: true, tableLateral: "left", label: "Columna Lateral" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: isTableFree, tableLateral: isTableFree ? "left" : null, label: "Columna Lateral" };
       case "pelvis":
-        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, colW: 0.96, colH: 0.82, detDist: 0.36, oidCm: 14, table: true, label: "Pelvis AP" };
+        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, colW: 0.96, colH: 0.82, detDist: 0.36, oidCm: 14, table: isTableFree, label: "Pelvis AP" };
       case "shoulder":
-        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, colW: 0.68, colH: 0.56, detDist: 0.34, oidCm: 10, label: "Hombro AP" };
+        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: -35, elev: 0, pa: false, colW: 0.68, colH: 0.56, detDist: 0.34, oidCm: 10, label: "Hombro Grashey" };
       case "hand":
-        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, colW: 0.46, colH: 0.58, detDist: 0.16, oidCm: 2.5, label: "Mano / Muñeca" };
+        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, colW: 0.46, colH: 0.58, detDist: 0.16, oidCm: 2.5, label: "Mano / Muñeca PA" };
       case "knee_ap":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, colW: 0.56, colH: 0.70, detDist: 0.22, oidCm: 7, table: true, label: "Rodilla AP" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, colW: 0.56, colH: 0.70, detDist: 0.22, oidCm: 7, table: isTableFree, label: "Rodilla AP con Carga" };
       case "knee_lat":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, colW: 0.56, colH: 0.70, detDist: 0.20, oidCm: 6, table: true, tableLateral: "right", label: "Rodilla Lateral" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, colW: 0.56, colH: 0.70, detDist: 0.20, oidCm: 6, table: isTableFree, tableLateral: isTableFree ? "right" : null, label: "Rodilla Lateral" };
       case "ankle":
-        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, colW: 0.52, colH: 0.66, detDist: 0.20, oidCm: 5, table: true, label: "Tobillo Mortaja (15° RI)" };
+        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, colW: 0.52, colH: 0.66, detDist: 0.20, oidCm: 5, table: isTableFree || true, label: "Tobillo / Pie" };
       case "foot":
         return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, colW: 0.52, colH: 0.66, detDist: 0.18, oidCm: 3, table: true, label: "Pie Dorsoplantar" };
       case "skull":
@@ -355,6 +372,10 @@
       // Elevar ambos brazos hacia adelante y arriba para despejar campos pulmonares
       rShoulder.rotation.x = (-145 * Math.PI) / 180;
       lShoulder.rotation.x = (-145 * Math.PI) / 180;
+    } else if (id === "dorsal-lat" || id === "lumbar-lat" || ph === "whole_spine_lat") {
+      // Elevar brazos 90° adelante para despejar cuerpos vertebrales dorsolumbares
+      rShoulder.rotation.x = (-90 * Math.PI) / 180;
+      lShoulder.rotation.x = (-90 * Math.PI) / 180;
     } else if (ph === "chest_pa") {
       // Separar ligeramente brazos hacia afuera despejando campos pulmonares
       rShoulder.rotation.z = (-16 * Math.PI) / 180;
@@ -363,6 +384,10 @@
       // Abducir brazo derecho fuera del tórax y flexionar codo a 90° exactos
       rShoulder.rotation.z = (-36 * Math.PI) / 180;
       rElbow.rotation.x = (-90 * Math.PI) / 180;
+    } else if (id === "rodilla-rosenberg") {
+      // Flexión de rodilla 45° en carga (Rosenberg PA)
+      rKnee.rotation.x = (42 * Math.PI) / 180;
+      lHip.rotation.z = (12 * Math.PI) / 180;
     } else if (ph === "knee_lat") {
       // Rodilla derecha flexionada 25° + apartar pierna izquierda atrás para dejar espacio limpio al detector
       rKnee.rotation.x = (25 * Math.PI) / 180;
@@ -1023,7 +1048,9 @@
       //    + Rango dinámico lineal 14-bit hasta ~65 µGy + LUT Tissue Equalization WW/WL
       const beamHardening = 1 - cuMm * 0.35; // Cu endurece el haz => reduce contraste óseo levemente
       const muBone = 2.65 * Math.pow(optKvp / kvp, 1.35) * beamHardening;
-      const scatterVeil = Math.max(0, (bodyFactor - 0.95) * 16);
+      const gridStr = String((simState && simState.grid) || (proj && proj.grid) || "13:1");
+      const gridScatterBase = gridStr === "None" ? (preset.oidCm >= 10 ? 11 : 2) : gridStr === "8:1" ? 4.5 : 0;
+      const scatterVeil = Math.min(28, gridScatterBase + Math.max(0, (bodyFactor - 0.95) * 16));
 
       // Con DQE 0.68 (~45% menos mAs que CR), el ruido a DEI=1.0 es muy bajo y crece con 1/sqrt(mAs*DQE)
       const effectivePhotons = Math.max(0.08, (doseUgy / XR646_TARGET_UGY) * (XR646_DQE / 0.68));
@@ -1129,13 +1156,30 @@
           drrOutCtx.fillText(String(cm), 4 * DRR_SCALE, ty + 3 * DRR_SCALE);
         }
 
-        // Etiquetas de segmentos 1, 2, 3
-        drrOutCtx.fillStyle = "rgba(56, 189, 248, 0.85)";
+        // Etiquetas de segmentos 1, 2, 3 con mAs modulados por segmento
+        const segs = Array.isArray(simState && simState.segmentMas)
+          ? simState.segmentMas
+          : Array.isArray(proj && proj.segmentMas)
+            ? proj.segmentMas
+            : null;
+        drrOutCtx.fillStyle = "rgba(56, 189, 248, 0.88)";
         drrOutCtx.font = `700 ${Math.round(9.5 * DRR_SCALE)}px monospace`;
         drrOutCtx.textAlign = "right";
-        drrOutCtx.fillText("SEG 1 (OTS+)", DRR_W - 10 * DRR_SCALE, 48 * DRR_SCALE);
-        drrOutCtx.fillText("SEG 2 (0°)", DRR_W - 10 * DRR_SCALE, Math.round(DRR_H * 0.52));
-        drrOutCtx.fillText("SEG 3 (OTS-)", DRR_W - 10 * DRR_SCALE, Math.round(DRR_H * 0.84));
+        drrOutCtx.fillText(
+          segs ? `SEG 1 (OTS+) · ${segs[0]} mAs` : "SEG 1 (OTS+)",
+          DRR_W - 10 * DRR_SCALE,
+          48 * DRR_SCALE
+        );
+        drrOutCtx.fillText(
+          segs ? `SEG 2 (0°) · ${segs[1]} mAs` : "SEG 2 (0°)",
+          DRR_W - 10 * DRR_SCALE,
+          Math.round(DRR_H * 0.52)
+        );
+        drrOutCtx.fillText(
+          segs ? `SEG 3 (OTS-) · ${segs[2]} mAs` : "SEG 3 (OTS-)",
+          DRR_W - 10 * DRR_SCALE,
+          Math.round(DRR_H * 0.84)
+        );
         drrOutCtx.textAlign = "left";
         drrOutCtx.restore();
       }
@@ -1145,17 +1189,24 @@
       drrOutCtx.font = `bold ${Math.round(16 * DRR_SCALE)}px system-ui, sans-serif`;
       drrOutCtx.fillText("D", (preset.stitching ? 42 : 14) * DRR_SCALE, 24 * DRR_SCALE);
 
-      // Datos técnicos estilo consola GE Optima XR646 (DEI, µGy, foco, Cu)
-      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.82)";
-      drrOutCtx.font = `600 ${Math.round(9.5 * DRR_SCALE)}px monospace`;
+      // Datos técnicos estilo consola GE Optima XR646 (Modo, AEC, DEI, µGy, foco, Cu)
+      const xrMode = (simState && simState.mode) || (proj && proj.mode) || "Wallstand";
+      const aecTag =
+        xrMode === "Table_Free"
+          ? "MANUAL"
+          : simState && simState.aecActive && Array.isArray(simState.aecChambers) && simState.aecChambers.length
+            ? "AEC[" + simState.aecChambers.join("+") + "]"
+            : "MANUAL";
+      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.84)";
+      drrOutCtx.font = `600 ${Math.round(9.2 * DRR_SCALE)}px monospace`;
       drrOutCtx.fillText(
-        `XR646 · DEI ${dei.toFixed(2)} · ${doseUgy.toFixed(1)} µGy · F${focusMm}`,
+        `XR646 · ${aecTag} · DEI ${dei.toFixed(2)} · ${doseUgy.toFixed(1)} µGy · F${focusMm}`,
         12 * DRR_SCALE,
         DRR_H - 10 * DRR_SCALE
       );
 
       drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.92)";
-      drrOutCtx.font = `600 ${Math.round(10.5 * DRR_SCALE)}px monospace`;
+      drrOutCtx.font = `600 ${Math.round(10.2 * DRR_SCALE)}px monospace`;
       drrOutCtx.textAlign = "right";
       drrOutCtx.fillText(
         `${kvp} kVp · ${mas} mAs${cuMm > 0 ? " · " + cuMm + "Cu" : ""} · ${sid} cm`,

@@ -11,39 +11,37 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "rayos_guide_catalog_v2_xr646";
+  const STORAGE_KEY = "rayos_guide_catalog_v3_xr646_apr";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const REGIONS = [
     "Todas",
     "Tórax",
     "Abdomen",
-    "Columna",
     "Stitching / Largo",
+    "Columna",
     "Pelvis/Cadera",
-    "Ext. Superior",
-    "Ext. Inferior",
     "Cráneo/Cara",
-    "Pediátrico"
+    "Ext. Superior",
+    "Ext. Inferior"
   ];
 
   const PHANTOM_OPTIONS = [
     { value: "chest_pa", label: "Tórax PA / AP" },
     { value: "chest_lat", label: "Tórax Lateral" },
     { value: "abdomen", label: "Abdomen" },
+    { value: "whole_spine_ap", label: "Columna Total AP/PA (Auto Image Paste)" },
+    { value: "whole_spine_lat", label: "Columna Total Lat (Auto Image Paste)" },
+    { value: "long_legs_ap", label: "Telemetría EEII (Auto Image Paste)" },
     { value: "spine_ap", label: "Columna AP" },
     { value: "spine_lat", label: "Columna Lateral" },
-    { value: "whole_spine_ap", label: "Columna Total AP (Stitching)" },
-    { value: "whole_spine_lat", label: "Columna Total Lat (Stitching)" },
-    { value: "long_legs_ap", label: "Telemetría EEII (Stitching)" },
-    { value: "pelvis", label: "Pelvis / Caderas" },
+    { value: "pelvis", label: "Pelvis AP" },
+    { value: "skull", label: "Cráneo / CPN" },
     { value: "shoulder", label: "Hombro" },
     { value: "hand", label: "Mano / Muñeca" },
-    { value: "knee_ap", label: "Rodilla AP" },
-    { value: "knee_lat", label: "Rodilla / Codo Lateral" },
-    { value: "ankle", label: "Tobillo / Mortaja" },
-    { value: "foot", label: "Pie" },
-    { value: "skull", label: "Cráneo / CPN" }
+    { value: "knee_ap", label: "Rodilla AP / Rosenberg" },
+    { value: "knee_lat", label: "Codo / Rodilla Lat" },
+    { value: "ankle", label: "Tobillo / Pie" }
   ];
 
   const DEFAULT_CATALOG = [
@@ -53,134 +51,35 @@
       region: "Tórax",
       pediatric: false,
       phantom: "chest_pa",
-      posture: "Bipedestación",
-      patientPosition: "Pecho apoyado en Estativo Mural Digital (Wallstand 41×41 cm), mentón elevado, dorsos de manos en caderas rotando hombros hacia adelante para desplazar escápulas.",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "Pecho apoyado en Estativo Mural Digital 5136848-2 (41×41 cm), mentón elevado, dorsos de manos en caderas rotando hombros adelante para despejar escápulas.",
       centralRay: "Perpendicular (0°) al plano medio sagital a nivel de T7 (ángulos inferiores de escápulas).",
       angle: 0,
       sid: 180,
-      detector: "FPD a-Si/CsI:Tl 41×41 cm · Rejilla 13:1 (Wallstand)",
-      collimation: "Desde vértices pulmonares hasta ángulos costofrénicos laterales, incluyendo piel lateral.",
-      respiration: "Apnea en segunda inspiración máxima profunda (~3–5 ms).",
-      focus: "1.2 mm · AEC cámaras laterales (DEI ~1.0)",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
       focusMm: 1.2,
+      aec: ["L", "R"],
       cuMm: 0.1,
+      collimation: "Desde vértices pulmonares (C7) hasta ángulos costofrénicos; bordes laterales ajustados a parrilla costal.",
+      respiration: "Segunda inspiración profunda sostenida.",
       tech: {
-        slim: { kvp: 115, mas: 1.6 },
+        slim: { kvp: 115, mas: 1.4 },
         std: { kvp: 120, mas: 2.0 },
-        large: { kvp: 125, mas: 2.5 }
+        large: { kvp: 125, mas: 3.2 }
       },
       criteria: [
-        "9 a 10 arcos costales posteriores visibles sobre el diafragma.",
-        "Clavículas equidistantes de las apófisis espinosas (sin rotación).",
-        "Escápulas proyectadas fuera de los campos pulmonares.",
-        "Vértices pulmonares y ambos senos costofrénicos incluidos completos.",
-        "Columna dorsal apenas visible a través de la silueta cardíaca (Tissue Equalization 14-bit)."
+        "10 arcos costales posteriores visibles sobre el diafragma (inspiración adecuada).",
+        "Extremos internos de clavículas equidistantes a apófisis espinosas (sin rotación).",
+        "Escápulas fuera de los campos pulmonares; trama vascular nítida hasta periferia."
       ],
       errors: [
-        "Rotación: si una clavícula queda más cerca de la línea media, re-alinear hombros paralelos al Wallstand.",
-        "Escasa inspiración (< 8 arcos): repetir instruyendo inspiración profunda sostenida."
+        "Rotación del paciente: clavículas asimétricas y falsa cardiomegalia.",
+        "Inspiración insuficiente (< 9 arcos posteriores): simula congestión basal."
       ],
-      notes: "GE Optima XR646 (DQE ~68%): 115–125 kVp, 1.6–2.5 mAs, foco 1.2 mm (~3–5 ms), objetivo AEC 2.5–3.5 µGy (DEI ~1.0)."
-    },
-    {
-      id: "stitch-spine-ap",
-      name: "Columna Total AP (Auto-Image Paste / Stitching)",
-      region: "Stitching / Largo",
-      pediatric: false,
-      phantom: "whole_spine_ap",
-      posture: "Bipedestación (GE Long-Length Stand)",
-      patientPosition: "De pie sobre base en U graduada del GE Long-Length Patient Stand, espalda contra Wallstand, manos suaves en la barra de apoyo sin elevar hombros ni rotar pelvis.",
-      centralRay: "3 exposiciones secuenciales sincronizadas (inclinación OTS + seguimiento vertical Wallstand) cubriendo C1 a pelvis (~120 cm).",
-      angle: 0,
-      sid: 180,
-      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
-      collimation: "Estrecha lateralmente a la columna y crestas ilíacas; longitud total C1–sacro/pelvis.",
-      respiration: "Apnea suave y sin movimiento durante los 3 disparos secuenciales.",
-      focus: "1.2 mm · Modulación mAs por segmento + LUT 14-bit",
-      focusMm: 1.2,
-      cuMm: 0.1,
-      tech: {
-        slim: { kvp: 76, mas: 15 },
-        std: { kvp: 82, mas: 24 },
-        large: { kvp: 90, mas: 38 }
-      },
-      criteria: [
-        "Continuidad anatómica exacta desde C1 hasta pelvis/cabezas femorales sin escalones de ensamblaje.",
-        "Marcadores fiduciales visibles y alineados para calibración de ángulos de Cobb.",
-        "Densidad homogénea entre segmento cérvico-torácico (75–85 kVp) y lumbo-pélvico (85–95 kVp) vía LUT 14-bit.",
-        "Ausencia de movimiento entre exposiciones secuenciales."
-      ],
-      errors: [
-        "Escalón en unión de segmentos: reforzar inmovilización en el GE Patient Stand y apnea sostenida.",
-        "Sobre/subexposición lumbar: activar modulación de mAs por segmento (15–40 mAs)."
-      ],
-      notes: "GE Auto-Image Paste: 180 cm SID, rejilla 13:1, foco 1.2 mm. Seg. 1–2 (cervical/torácica): 75–85 kVp; Seg. 3 (lumbar/pelvis): 85–95 kVp."
-    },
-    {
-      id: "stitch-spine-lat",
-      name: "Columna Total Lateral (Auto-Image Paste / Stitching)",
-      region: "Stitching / Largo",
-      pediatric: false,
-      phantom: "whole_spine_lat",
-      posture: "Bipedestación (GE Long-Length Stand)",
-      patientPosition: "Lateral estricta en GE Long-Length Patient Stand, brazos apoyados adelante sobre la barra/manillar o puños en clavículas para despejar columna dorsal sin proyectar húmeros.",
-      centralRay: "3 exposiciones secuenciales sincronizadas (OTS tilting + Wallstand tracking) en línea medio axilar.",
-      angle: 0,
-      sid: 180,
-      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
-      collimation: "Desde conducto auditivo externo / C1 hasta cabezas femorales y sacro.",
-      respiration: "Apnea tranquila y postura fija durante los 3 segmentos.",
-      focus: "1.2 mm · Modulación mAs por segmento + LUT 14-bit",
-      focusMm: 1.2,
-      cuMm: 0.1,
-      tech: {
-        slim: { kvp: 80, mas: 18 },
-        std: { kvp: 88, mas: 28 },
-        large: { kvp: 95, mas: 40 }
-      },
-      criteria: [
-        "Evaluación completa del balance sagital desde C2 hasta cabezas femorales superpuestas.",
-        "Curvas cervical, cifosis dorsal y lordosis lumbar continuas sin artefacto de unión.",
-        "Marcadores fiduciales nítidos y densidad equilibrada en toda la longitud."
-      ],
-      errors: [
-        "Cabezas femorales no incluidas: extender límite inferior del segmento 3 por debajo de trocánteres.",
-        "Húmeros tapan columna dorsal: adelantar codos apoyando manos en la barra frontal."
-      ],
-      notes: "GE Auto-Image Paste Lateral: 180 cm SID, 75–85 kVp (cervico-torácica) a 85–95 kVp (lumbar/pelvis), 15–40 mAs por segmento."
-    },
-    {
-      id: "stitch-eeii",
-      name: "Telemetría EEII / Escanograma (Auto-Image Paste)",
-      region: "Stitching / Largo",
-      pediatric: false,
-      phantom: "long_legs_ap",
-      posture: "Bipedestación (GE Long-Length Stand)",
-      patientPosition: "De pie con carga simétrica sobre la base en U graduada del GE Long-Length Stand, rótulas estrictamente al frente (evitar rotación de caderas/rodillas), manos en la barra superior.",
-      centralRay: "3 exposiciones secuenciales sincronizadas (OTS tilting + Wallstand tracking) cubriendo caderas, rodillas y tobillos.",
-      angle: 0,
-      sid: 180,
-      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
-      collimation: "Incluir ambas extremidades inferiores desde techos acetabulares hasta mortajas tibioperoneas.",
-      respiration: "Inmovilización completa durante la secuencia.",
-      focus: "1.2 mm · Modulación mAs por segmento (8–20 mAs)",
-      focusMm: 1.2,
-      cuMm: 0,
-      tech: {
-        slim: { kvp: 70, mas: 8 },
-        std: { kvp: 75, mas: 14 },
-        large: { kvp: 80, mas: 20 }
-      },
-      criteria: [
-        "Inclusión completa bilateral de cabezas femorales, interlíneas de rodillas y tobillos en un solo eje.",
-        "Rótulas centradas sobre cóndilos femorales (fundamental para medición de eje mecánico / varo-valgo).",
-        "Regla graduada y marcadores fiduciales calibrados sin desplazamiento entre segmentos."
-      ],
-      errors: [
-        "Rotación externa de piernas falsea medición de alineación: verificar rótulas al frente antes de iniciar.",
-        "Tobillos cortados: alinear pies sobre las marcas graduadas de la base en U."
-      ],
-      notes: "GE Auto-Image Paste EEII: 180 cm SID, rejilla 13:1, foco 1.2 mm, 70–80 kVp y 8–20 mAs modulados por segmento (cadera a tobillo)."
+      notes: "GE Optima XR646 · Wallstand 13:1, AEC cámaras L+R, +0.1 mm Cu, objetivo DEI ~1.0 (2.5–3.5 µGy)."
     },
     {
       id: "torax-lat",
@@ -188,92 +87,70 @@
       region: "Tórax",
       pediatric: false,
       phantom: "chest_lat",
-      posture: "Bipedestación",
-      patientPosition: "Costado izquierdo apoyado contra el estativo, brazos elevados por encima de la cabeza, plano medio sagital paralelo al detector.",
-      centralRay: "Perpendicular (0°) a nivel de T7, línea medio axilar.",
+      mode: "Wallstand",
+      posture: "Wallstand (Lateral Izq.)",
+      patientPosition: "Costado izquierdo apoyado contra Estativo Mural Digital, brazos elevados sobre la cabeza, plano medio sagital paralelo al detector.",
+      centralRay: "Perpendicular (0°) a nivel de T7, línea axilar media.",
       angle: 0,
       sid: 180,
-      detector: "35 × 43 cm vertical · Con Bucky",
-      collimation: "Desde vértices hasta senos costofrénicos posteriores, incluyendo esternón y columna dorsal.",
-      respiration: "Apnea en segunda inspiración profunda.",
-      focus: "Grueso · AEC cámara central",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0.1,
+      collimation: "Desde vértices hasta ángulos costofrénicos posteriores, incluyendo esternón y columna dorsal.",
+      respiration: "Inspiración profunda sostenida.",
       tech: {
-        slim: { kvp: 115, mas: 4.0 },
-        std: { kvp: 120, mas: 6.3 },
-        large: { kvp: 125, mas: 10.0 }
+        slim: { kvp: 120, mas: 3.5 },
+        std: { kvp: 125, mas: 5.0 },
+        large: { kvp: 130, mas: 8.0 }
       },
       criteria: [
         "Arcos costales posteriores superpuestos (separación < 1 cm).",
-        "Esternón de perfil verdadero sin rotación.",
-        "Espacios retroesternal y retrocardíaco despejados.",
-        "Húmeros elevados fuera de los vértices pulmonares."
+        "Espacios retroesternal y retrocardíaco despejados sin superposición de húmeros.",
+        "Esternón de perfil verdadero y ángulos costofrénicos posteriores libres."
       ],
       errors: [
-        "Doble contorno costal posterior amplio: corregir giro de pelvis y hombros.",
-        "Brazos caídos sobre ápices: elevar codos cruzados sobre la cabeza."
+        "Brazos mal elevados: húmeros y partes blandas oscurecen vértices.",
+        "Paciente rotado: doble contorno marcado de arcos costales posteriores."
       ],
-      notes: "Preferir lateral izquierda para minimizar magnificación cardíaca."
+      notes: "GE Optima XR646 · Wallstand 13:1, AEC cámara C, +0.1 mm Cu."
     },
     {
       id: "torax-ap",
-      name: "Tórax AP (Decúbito / Portátil)",
+      name: "Tórax AP (Camilla / Mesa Libre)",
       region: "Tórax",
       pediatric: false,
       phantom: "chest_pa",
-      posture: "Decúbito / Semisentado",
-      patientPosition: "Decúbito supino o semisentado (Fowler). Hombros rotados hacia adelante si el paciente coopera; detector centrado 5 cm sobre hombros.",
-      centralRay: "Perpendicular al eje largo del esternón (usualmente 5° caudal en semisentado para evitar proyección lordótica), 8–10 cm bajo escotadura yugular.",
-      angle: -5,
-      sid: 110,
-      detector: "35 × 43 cm horizontal · Sin Bucky o rejilla portátil alineada",
-      collimation: "Campos pulmonares completos y ángulos costofrénicos.",
-      respiration: "Apnea en inspiración máxima posible.",
-      focus: "Grueso · Técnica libre",
-      tech: {
-        slim: { kvp: 85, mas: 2.0 },
-        std: { kvp: 95, mas: 3.2 },
-        large: { kvp: 105, mas: 5.0 }
-      },
-      criteria: [
-        "Clavículas por debajo de los vértices (evitar aspecto lordótico).",
-        "Sin rotación significativa (tráquea centrada).",
-        "Campos pulmonares completos y tubos/catéteres visibles si existen."
-      ],
-      errors: [
-        "Proyección lordótica (clavículas sobre ápices): angular 5° caudal acompañando inclinación del respaldo."
-      ],
-      notes: "Registrar siempre 'AP' y posición (supino/semisentado) por magnificación cardíaca esperada."
-    },
-    {
-      id: "torax-ped",
-      name: "Tórax Pediátrico AP",
-      region: "Pediátrico",
-      pediatric: true,
-      phantom: "chest_pa",
-      posture: "Decúbito / Bipedestación",
-      patientPosition: "Decúbito supino (lactantes) o bipedestación (escolares). Brazos elevados suavemente sujetando cabeza/hombros simétricos sin rotar.",
-      centralRay: "Perpendicular (0°) a línea intermamilar (nivel T4–T5).",
+      mode: "Table_Free",
+      posture: "Mesa Libre (Decúbito / Camilla)",
+      patientPosition: "Decúbito supino o semisentado en mesa móvil radiolúcida (sin Bucky ni AEC). Detector FPD libre centrado 5 cm sobre hombros.",
+      centralRay: "Perpendicular (0°) al esternón, 8–10 cm bajo la escotadura yugular.",
       angle: 0,
-      sid: 120,
-      detector: "24 × 30 cm · Sin Bucky en menores de 6 años",
-      collimation: "Estricta a caja torácica (excluir cuello innecesario y abdomen inferior).",
-      respiration: "Disparar en el pico de inspiración (observar expansión abdominal/torácica).",
-      focus: "Fino · Tiempo más corto posible (< 10 ms)",
+      sid: 110,
+      receptor: "FPD libre 41×41 cm (Sin Bucky)",
+      grid: "None",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: [],
+      cuMm: 0,
+      collimation: "Campos pulmonares completos desde vértices hasta senos costofrénicos.",
+      respiration: "Inspiración máxima posible.",
       tech: {
-        slim: { kvp: 66, mas: 1.2 },
-        std: { kvp: 70, mas: 1.6 },
-        large: { kvp: 78, mas: 2.5 }
+        slim: { kvp: 85, mas: 1.8 },
+        std: { kvp: 90, mas: 2.5 },
+        large: { kvp: 96, mas: 4.0 }
       },
       criteria: [
-        "8 a 9 arcos costales posteriores visibles (inspiración adecuada en pediatría).",
-        "Extremos anteriores de costillas simétricos (sin rotación).",
-        "Sin borrosidad cinética (diafragmas nítidos).",
-        "Colimación ajustada con mínima dosis."
+        "Clavículas simétricas sin rotación, ambos senos costofrénicos incluidos.",
+        "Tráquea centrada y catéteres/sondas evaluables con claridad."
       ],
       errors: [
-        "Espiración (falsa cardiomegalia y pseudoinfiltrados): esperar el pico inspiratorio antes del disparo."
+        "Exceso de kVp sin rejilla: velo de dispersión reduce contraste pulmonar.",
+        "En mesa móvil radiolúcida el AEC está deshabilitado: ajustar kVp/mAs manual."
       ],
-      notes: "Priorizar tiempo de exposición mínimo para congelar movimiento respiratorio."
+      notes: "Modo Table_Free: sin rejilla y sin AEC (técnica manual 90 kVp / 2.5 mAs a 110 cm)."
     },
     {
       id: "abdomen-pie",
@@ -281,61 +158,178 @@
       region: "Abdomen",
       pediatric: false,
       phantom: "abdomen",
-      posture: "Bipedestación",
-      patientPosition: "De pie con espalda apoyada en estativo mural, peso repartido en ambos pies, brazos a los costados ligeramente separados.",
-      centralRay: "Perpendicular (0°), 5 cm sobre crestas ilíacas para asegurar inclusión de ambas cúpulas diafragmáticas.",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital 5136848-2, peso simétrico en ambos pies, brazos separados del tronco.",
+      centralRay: "Perpendicular (0°) en línea media, 5 cm por encima de crestas ilíacas para incluir hemidiafragmas.",
       angle: 0,
-      sid: 100,
-      detector: "35 × 43 cm vertical · Con Bucky",
-      collimation: "Desde cúpulas diafragmáticas hasta lo más bajo posible de la pelvis.",
-      respiration: "Apnea en espiración completa (esperar 1 s tras espirar).",
-      focus: "Grueso · AEC cámara central",
+      sid: 110,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde cúpulas diafragmáticas hasta crestas ilíacas / sínfisis según altura del paciente.",
+      respiration: "Apnea en espiración completa (esperar 5 min de pie para neumoperitoneo).",
       tech: {
-        slim: { kvp: 74, mas: 16 },
-        std: { kvp: 80, mas: 25 },
-        large: { kvp: 86, mas: 40 }
+        slim: { kvp: 76, mas: 10 },
+        std: { kvp: 80, mas: 16 },
+        large: { kvp: 86, mas: 28 }
       },
       criteria: [
-        "Ambas cúpulas diafragmáticas visibles (clave para neumoperitoneo).",
-        "Columna vertebral centrada y crestas ilíacas simétricas.",
-        "Niveles hidroaéreos nítidos si están presentes.",
-        "Sin borrosidad por movimiento."
+        "Ambos hemidiafragmas completamente incluidos para descartar aire libre subdiafragmático.",
+        "Niveles hidroaéreos nítidos sin borrosidad cinética.",
+        "Columna vertebral centrada y crestas ilíacas simétricas."
       ],
       errors: [
-        "Diafragmas cortados: subir centrado 3–5 cm sobre crestas ilíacas."
+        "Centraje demasiado bajo: corta los hemidiafragmas impidiendo ver neumoperitoneo."
       ],
-      notes: "Ideal mantener al paciente de pie 5 minutos previos ante sospecha de perforación."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 110 cm, AEC cámara C."
     },
     {
       id: "abdomen-decubito",
-      name: "Abdomen Simple Decúbito Supino",
+      name: "Abdomen Decúbito Supino (Mesa Libre)",
       region: "Abdomen",
       pediatric: false,
       phantom: "abdomen",
-      posture: "Decúbito",
-      patientPosition: "Decúbito supino centrado en línea media de la mesa, piernas extendidas con soporte bajo rodillas, brazos a los lados.",
-      centralRay: "Perpendicular (0°) a nivel de las crestas ilíacas en plano medio sagital.",
+      mode: "Table_Free",
+      posture: "Mesa Libre (Decúbito Supino)",
+      patientPosition: "Decúbito supino sobre mesa móvil radiolúcida (sin Bucky ni AEC), rejilla portátil 8:1 sobre FPD centrada en línea media.",
+      centralRay: "Perpendicular (0°) al plano medio sagital a nivel de crestas ilíacas.",
       angle: 0,
       sid: 100,
-      detector: "35 × 43 cm vertical · Con Bucky",
-      collimation: "Desde bordes costales inferiores hasta sínfisis púbica.",
-      respiration: "Apnea en espiración completa.",
-      focus: "Grueso · AEC cámara central",
+      receptor: "FPD libre + Rejilla 8:1 (Sin AEC)",
+      grid: "8:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: [],
+      cuMm: 0,
+      collimation: "Desde apófisis xifoides hasta sínfisis púbica, incluyendo paredes abdominales laterales.",
+      respiration: "Apnea en espiración.",
       tech: {
-        slim: { kvp: 72, mas: 14 },
-        std: { kvp: 78, mas: 22 },
-        large: { kvp: 85, mas: 36 }
+        slim: { kvp: 72, mas: 12 },
+        std: { kvp: 75, mas: 20 },
+        large: { kvp: 82, mas: 34 }
       },
       criteria: [
-        "Sínfisis púbica incluida en el borde inferior.",
-        "Contornos de músculos psoas, riñones y borde hepático visibles.",
-        "Columna centrada, alas ilíacas simétricas.",
-        "Sin rotación pélvica."
+        "Sínfisis púbica incluida en el borde inferior; siluetas renales y líneas del psoas visibles.",
+        "Sin corte de rejilla portátil 8:1 (rayo estrictamente centrado y perpendicular)."
       ],
       errors: [
-        "Sínfisis púbica cortada: bajar ligeramente el centrado en pacientes altos."
+        "Desalineación con rejilla portátil 8:1 produce atenuación asimétrica (grid cutoff).",
+        "Olvidar ajustar mAs manual según contextura (no hay AEC en mesa móvil)."
       ],
-      notes: "Si el paciente es muy alto, complementar con placa alta para incluir diafragmas."
+      notes: "Modo Table_Free con rejilla portátil 8:1, sin AEC (75 kVp / 20 mAs a 100 cm)."
+    },
+    {
+      id: "stitch-spine-ap",
+      name: "Columna Total AP / PA (Auto Image Paste)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "whole_spine_ap",
+      mode: "Auto_Image_Paste",
+      posture: "GE Long-Length Stand (Bipedestación)",
+      patientPosition: "De pie sobre la base en U graduada del GE Long-Length Patient Stand frente al Wallstand 41×41 cm, espalda o pecho contra el panel radiolúcido, sin rotar pelvis.",
+      centralRay: "3 exposiciones solapadas con basculación sincronizada del OTS y seguimiento vertical del Wallstand (180 cm SID).",
+      angle: 0,
+      sid: 180,
+      receptor: "Wallstand 41×41 cm · 3 seg. Auto Image Paste",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0.1,
+      segmentMas: [16, 25, 35],
+      collimation: "Ancho estricto a columna y crestas ilíacas; longitud panorámica C1–S1 (~110–120 cm).",
+      respiration: "Apnea suave en posición neutra durante los 3 disparos consecutivos.",
+      tech: {
+        slim: { kvp: 76, mas: 18 },
+        std: { kvp: 80, mas: 25 },
+        large: { kvp: 86, mas: 38 }
+      },
+      criteria: [
+        "Inclusión continua desde C1/occipital hasta cabezas femorales y crestas ilíacas (Risser).",
+        "Empalme perfecto sin escalones en vértebras ni artefactos de movimiento.",
+        "Densidad homogénea cérvico-dorso-lumbar gracias a mAs por segmento (16 / 25 / 35 mAs) + LUT 14-bit."
+      ],
+      errors: [
+        "Movimiento del paciente entre disparos rompe el algoritmo Auto Image Paste.",
+        "Misma técnica fija en todos los segmentos sobreexpone cuello o subexpone pelvis."
+      ],
+      notes: "Auto Image Paste · 180 cm SID, 13:1, 80 kVp, mAs por segmento: 16 / 25 / 35 mAs, +0.1 mm Cu."
+    },
+    {
+      id: "stitch-spine-lat",
+      name: "Columna Total Lateral (Auto Image Paste)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "whole_spine_lat",
+      mode: "Auto_Image_Paste",
+      posture: "GE Long-Length Stand (Lateral Estricta)",
+      patientPosition: "Lateral estricta en GE Long-Length Patient Stand, brazos apoyados adelante en el manillar lateral o puños en clavículas para despejar columna dorsal sin proyectar húmeros.",
+      centralRay: "3 exposiciones solapadas con OTS sincronizado y Wallstand vertical a 180 cm SID.",
+      angle: 0,
+      sid: 180,
+      receptor: "Wallstand 41×41 cm · 3 seg. Auto Image Paste",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0.1,
+      segmentMas: [20, 35, 55],
+      collimation: "Desde conducto auditivo externo (C1) hasta ambas cabezas femorales (balance sagital SVA).",
+      respiration: "Apnea suave sin balanceo anteroposterior.",
+      tech: {
+        slim: { kvp: 80, mas: 24 },
+        std: { kvp: 85, mas: 35 },
+        large: { kvp: 92, mas: 52 }
+      },
+      criteria: [
+        "Visualización continua C1 a cabezas femorales para medir balance sagital e incidencia pélvica.",
+        "Cuerpos vertebrales de perfil verdadero con superposición de arcos posteriores.",
+        "Equilibrio tonal dorsal-lumbosacro mediante mAs por segmento (20 / 35 / 55 mAs)."
+      ],
+      errors: [
+        "Brazos caídos ocultan la columna dorsal media y alteran el eje sagital."
+      ],
+      notes: "Auto Image Paste · 180 cm SID, 13:1, 85 kVp, mAs por segmento: 20 / 35 / 55 mAs, +0.1 mm Cu."
+    },
+    {
+      id: "stitch-eeii",
+      name: "Telemetría EEII / Escanograma (Auto Image Paste)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "long_legs_ap",
+      mode: "Auto_Image_Paste",
+      posture: "GE Long-Length Stand (Carga Simétrica)",
+      patientPosition: "De pie con carga bipodal simétrica dentro de la base en U graduada del GE Long-Length Stand, rótulas estrictamente al frente (sin rotación de caderas/rodillas).",
+      centralRay: "3 disparos solapados (Caderas → Rodillas → Tobillos) a 180 cm SID con regla fiducial lateral.",
+      angle: 0,
+      sid: 180,
+      receptor: "Wallstand 41×41 cm · 3 seg. Auto Image Paste",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0.1,
+      segmentMas: [25, 16, 10],
+      collimation: "Desde crestas/cabezas femorales hasta articulaciones tibioastragalinas bilaterales.",
+      respiration: "Mantener inmovilidad total durante la secuencia completa.",
+      tech: {
+        slim: { kvp: 72, mas: 12 },
+        std: { kvp: 75, mas: 16 },
+        large: { kvp: 80, mas: 24 }
+      },
+      criteria: [
+        "Inclusión bilateral desde cabezas femorales hasta tobillos en un solo eje mecánico.",
+        "Rótulas centradas en cóndilos femorales (evita falso varo/valgo).",
+        "Modulación descendente de mAs (25 / 16 / 10 mAs) evita quemar tobillos."
+      ],
+      errors: [
+        "Rotación externa de pies/caderas distorsiona la medición de eje mecánico."
+      ],
+      notes: "Auto Image Paste · 180 cm SID, 13:1, 75 kVp, mAs por segmento: 25 / 16 / 10 mAs, +0.1 mm Cu."
     },
     {
       id: "cervical-ap",
@@ -343,29 +337,33 @@
       region: "Columna",
       pediatric: false,
       phantom: "spine_ap",
-      posture: "Bipedestación",
-      patientPosition: "De pie o supino con espalda apoyada, mentón levemente elevado para alinear borde inferior de incisivos con base occipital.",
-      centralRay: "15° a 20° cefálico dirigido a C4 (borde inferior del cartílago tiroides).",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital, mentón levemente elevado para alinear borde inferior de incisivos con base occipital.",
+      centralRay: "Angulación cefálica +15° dirigida a C4 (borde inferior del cartílago tiroides).",
       angle: 15,
       sid: 100,
-      detector: "24 × 30 cm vertical · Con Bucky",
-      collimation: "Ancho del cuello desde base occipital hasta T2.",
-      respiration: "Apnea simple (no tragar durante disparo).",
-      focus: "Fino · AEC central o libre",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde base del cráneo hasta T2, colimación lateral ajustada al cuello.",
+      respiration: "Apnea breve (sin tragar).",
       tech: {
-        slim: { kvp: 68, mas: 7 },
-        std: { kvp: 72, mas: 10 },
-        large: { kvp: 76, mas: 16 }
+        slim: { kvp: 66, mas: 5 },
+        std: { kvp: 70, mas: 8 },
+        large: { kvp: 75, mas: 12 }
       },
       criteria: [
-        "Cuerpos vertebrales C3 a T2 con espacios intervertebrales abiertos.",
-        "Apófisis espinosas alineadas en la línea media.",
-        "Mandíbula y base occipital superpuestas despejando C3."
+        "Cuerpos C3–T2 y espacios intervertebrales abiertos gracias a angulación +15° cefálica.",
+        "Apófisis espinosas centradas en línea media; mandíbula superpuesta a occipital sin tapar C3."
       ],
       errors: [
-        "Espacios cerrados: verificar angulación cefálica de 15°–20°."
+        "Olvidar angulación +15° cefálica cierra los espacios discales cervicales."
       ],
-      notes: "No movilizar cuello en trauma sin autorización médica."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, +15° cefálico, AEC cámara C."
     },
     {
       id: "cervical-lat",
@@ -373,29 +371,101 @@
       region: "Columna",
       pediatric: false,
       phantom: "spine_lat",
-      posture: "Bipedestación",
-      patientPosition: "Lateral estricta con hombro apoyado, relajar y descender ambos hombros (puede sostener peso suave en manos), mentón ligeramente adelantado.",
-      centralRay: "Perpendicular (0°) dirigido a C4 (nivel del cartílago tiroides).",
+      mode: "Wallstand",
+      posture: "Wallstand (Lateral Estricta)",
+      patientPosition: "Lateral estricta con hombro apoyado en Estativo Mural Digital, relajar y descender ambos hombros (puede sostener peso suave), mentón levemente adelantado.",
+      centralRay: "Perpendicular (0°) a nivel de C4 a 180 cm SID para compensar OID.",
       angle: 0,
-      sid: 150,
-      detector: "24 × 30 cm vertical · Con Bucky",
-      collimation: "Desde conducto auditivo externo hasta unión C7–T1.",
-      respiration: "Apnea en espiración completa (ayuda a descender hombros).",
-      focus: "Fino · DFI larga para compensar distancia objeto-detector",
+      sid: 180,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde conducto auditivo externo hasta unión cervicotorácica C7–T1.",
+      respiration: "Apnea al final de espiración (favorece descenso de hombros).",
       tech: {
-        slim: { kvp: 70, mas: 8 },
-        std: { kvp: 74, mas: 12 },
-        large: { kvp: 78, mas: 18 }
+        slim: { kvp: 72, mas: 7 },
+        std: { kvp: 75, mas: 10 },
+        large: { kvp: 80, mas: 16 }
       },
       criteria: [
-        "Visualización completa desde C1 hasta la unión C7–T1.",
-        "Ramas mandibulares y pilares articulares superpuestos.",
-        "Espacios intervertebrales y tejidos blandos prevertebrales nítidos."
+        "Las 7 vértebras cervicales y el espacio C7–T1 completamente visibles.",
+        "Ramas mandibulares y pilares articulares superpuestos (sin rotación)."
       ],
       errors: [
-        "C7–T1 oculto por hombros: reforzar espiración y tracción caudal de brazos, o complementar con nadador."
+        "Hombros elevados ocultan C7–T1; usar 180 cm SID reduce magnificación geométrica."
       ],
-      notes: "Usar DFI 150–180 cm para reducir magnificación."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 180 cm, AEC cámara C."
+    },
+    {
+      id: "dorsal-ap",
+      name: "Columna Dorsal AP",
+      region: "Columna",
+      pediatric: false,
+      phantom: "spine_ap",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital, plano medio sagital centrado, brazos relajados a los costados.",
+      centralRay: "Perpendicular (0°) a nivel de T7 (8–10 cm bajo la escotadura yugular).",
+      angle: 0,
+      sid: 100,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde C7 hasta L1; colimación lateral estrecha (15–18 cm) para reducir radiación dispersa.",
+      respiration: "Apnea en espiración (homogeneiza densidad torácica) o respiración suave.",
+      tech: {
+        slim: { kvp: 72, mas: 10 },
+        std: { kvp: 75, mas: 16 },
+        large: { kvp: 82, mas: 26 }
+      },
+      criteria: [
+        "Vértebras T1–T12 completas con pedículos simétricos y apófisis espinosas centradas.",
+        "Densidad equilibrada entre dorsal alta y baja (Tissue Equalization 14-bit)."
+      ],
+      errors: [
+        "Colimación demasiado ancha incrementa scatter y degrada contraste óseo."
+      ],
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámara C, 75 kVp / 16 mAs."
+    },
+    {
+      id: "dorsal-lat",
+      name: "Columna Dorsal Lateral",
+      region: "Columna",
+      pediatric: false,
+      phantom: "spine_lat",
+      mode: "Wallstand",
+      posture: "Wallstand (Lateral Izq.)",
+      patientPosition: "Lateral estricta con costado izquierdo contra Estativo Mural Digital, brazos elevados a 90° hacia adelante para despejar cuerpos vertebrales dorsales.",
+      centralRay: "Perpendicular (0°) a nivel de T7 (mitad posterior del tórax).",
+      angle: 0,
+      sid: 100,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde T3 hasta L1, colimación anteroposterior ajustada a la columna.",
+      respiration: "Respiración superficial suave (técnica de borramiento costal) o apnea en espiración.",
+      tech: {
+        slim: { kvp: 76, mas: 16 },
+        std: { kvp: 80, mas: 25 },
+        large: { kvp: 86, mas: 40 }
+      },
+      criteria: [
+        "Cuerpos vertebrales T4–T12 nítidos con espacios intervertebrales y agujeros de conjunción abiertos.",
+        "Arcos costales posteriores superpuestos sin rotación."
+      ],
+      errors: [
+        "Húmeros sin elevar se superponen sobre T3–T6 impidiendo evaluar altura vertebral."
+      ],
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámara C, 80 kVp / 25 mAs."
     },
     {
       id: "lumbar-ap",
@@ -403,32 +473,33 @@
       region: "Columna",
       pediatric: false,
       phantom: "spine_ap",
-      posture: "Bipedestación (Wallstand)",
-      patientPosition: "Decúbito supino sobre mesa móvil radiolúcida con detector FPD bajo el tablero (o de pie en Estativo Mural Digital); rodillas ligeramente flexionadas para reducir lordosis.",
-      centralRay: "Perpendicular (0°) a nivel de crestas ilíacas (L4) o 3 cm arriba para incluir T12–S1.",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital 5136848-2, peso equilibrado y rodillas levemente relajadas para atenuar lordosis.",
+      centralRay: "Perpendicular (0°) a nivel de crestas ilíacas (L4) o 3 cm arriba para T12–S1.",
       angle: 0,
       sid: 100,
-      detector: "FPD a-Si/CsI:Tl 41×41 cm · Rejilla 13:1 (Wallstand)",
-      collimation: "Estrecha lateralmente a bordes de psoas/articulaciones sacroilíacas (mejora drásticamente el contraste).",
-      respiration: "Apnea en espiración.",
-      focus: "1.2 mm · AEC cámara central (DEI ~1.0)",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
       focusMm: 1.2,
+      aec: ["C"],
       cuMm: 0,
+      collimation: "Desde T12 hasta sacro/articulaciones sacroilíacas, colimación lateral ajustada.",
+      respiration: "Apnea en espiración.",
       tech: {
-        slim: { kvp: 75, mas: 16 },
+        slim: { kvp: 74, mas: 12 },
         std: { kvp: 78, mas: 20 },
-        large: { kvp: 80, mas: 25 }
+        large: { kvp: 84, mas: 34 }
       },
       criteria: [
-        "Cuerpos vertebrales desde T12 hasta S1 incluidos.",
-        "Apófisis espinosas centradas y pedículos simétricos.",
-        "Articulaciones sacroilíacas equidistantes.",
-        "Espacios intervertebrales abiertos."
+        "Inclusión completa T12–S1 con articulaciones sacroilíacas y músculos psoas.",
+        "Pedículos equidistantes y apófisis espinosas centradas en la línea media."
       ],
       errors: [
-        "Espacios cerrados por lordosis: relajar rodillas y alinear espalda contra el Wallstand."
+        "Colimación excesiva en ancho aumenta radiación dispersa y reduce definición trabecular."
       ],
-      notes: "GE Optima XR646 (100 cm SID): 75–80 kVp, 16–25 mAs, foco 1.2 mm. Colimar lateralmente reduce dispersión."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámara C, 78 kVp / 20 mAs."
     },
     {
       id: "lumbar-lat",
@@ -436,392 +507,373 @@
       region: "Columna",
       pediatric: false,
       phantom: "spine_lat",
-      posture: "Decúbito",
-      patientPosition: "Decúbito lateral verdadero (izquierdo), rodillas flexionadas con almohada entre ellas, soporte radiolúcido bajo cintura para mantener columna paralela a la mesa.",
-      centralRay: "Perpendicular (0°) a nivel de crestas ilíacas (L4), 5 cm anterior a línea posterior de piel (5° caudal si cintura cae).",
+      mode: "Wallstand",
+      posture: "Wallstand (Lateral Izq.)",
+      patientPosition: "Lateral estricta apoyada en Estativo Mural Digital, brazos elevados adelante o cruzados sobre pecho, plano coronal perpendicular al detector.",
+      centralRay: "Perpendicular (0°) a nivel de cresta ilíaca (L4), 5 cm anterior a la línea de apófisis espinosas.",
       angle: 0,
       sid: 100,
-      detector: "35 × 43 cm vertical · Con Bucky",
-      collimation: "Desde T12 hasta sacro, ajustada anterior/posteriormente a columna.",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Desde T12 hasta S1–S2, colimación anterior/posterior ceñida a cuerpos y apófisis espinosas.",
       respiration: "Apnea en espiración.",
-      focus: "Grueso · AEC cámara central",
       tech: {
-        slim: { kvp: 82, mas: 32 },
-        std: { kvp: 88, mas: 50 },
-        large: { kvp: 94, mas: 80 }
+        slim: { kvp: 80, mas: 26 },
+        std: { kvp: 85, mas: 40 },
+        large: { kvp: 92, mas: 64 }
       },
       criteria: [
-        "Cuerpos vertebrales L1–S1 de perfil estricto sin doble contorno posterior.",
-        "Agujeros de conjunción y espacios intervertebrales abiertos.",
-        "Crestas ilíacas superpuestas."
+        "Espacios intervertebrales L1–S1 abiertos y agujeros intervertebrales despejados.",
+        "Bordes posteriores de cuerpos vertebrales y crestas ilíacas superpuestos."
       ],
       errors: [
-        "Doble borde posterior: corregir rotación de hombros y pelvis a 90° exactos."
+        "Rotación pélvica produce doble contorno de cuerpos vertebrales y cierra espacios."
       ],
-      notes: "Colocar tira de plomo posterior sobre la mesa si el equipo no filtra radiación dispersa lateral."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámara C, 85 kVp / 40 mAs."
     },
     {
       id: "pelvis-ap",
-      name: "Pelvis AP (Adulto)",
+      name: "Pelvis AP",
       region: "Pelvis/Cadera",
       pediatric: false,
       phantom: "pelvis",
-      posture: "Decúbito",
-      patientPosition: "Decúbito supino, plano medio sagital centrado, rotación interna de ambos miembros inferiores 15°–20° (unir dedos gordos) salvo sospecha de fractura.",
-      centralRay: "Perpendicular (0°) al punto medio entre EIAS y sínfisis púbica.",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital 5136848-2, plano medio sagital centrado, rotación interna de ambos miembros inferiores 15°–20° salvo sospecha de fractura.",
+      centralRay: "Perpendicular (0°) en punto medio entre EIAS y sínfisis púbica.",
       angle: 0,
       sid: 100,
-      detector: "35 × 43 cm horizontal · Con Bucky",
-      collimation: "Incluir crestas ilíacas completas hasta tercio proximal de fémures.",
-      respiration: "Apnea tranquila.",
-      focus: "Grueso · AEC cámaras laterales o central",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["L", "R"],
+      cuMm: 0,
+      collimation: "Desde crestas ilíacas completas hasta tercio proximal de ambos fémures.",
+      respiration: "Apnea breve.",
       tech: {
-        slim: { kvp: 75, mas: 16 },
-        std: { kvp: 80, mas: 25 },
-        large: { kvp: 86, mas: 40 }
+        slim: { kvp: 72, mas: 10 },
+        std: { kvp: 75, mas: 16 },
+        large: { kvp: 82, mas: 28 }
       },
       criteria: [
-        "Alas ilíacas y agujeros obturadores simétricos.",
-        "Cuellos femorales desplegados de perfil sin acortamiento.",
-        "Trocánteres menores apenas visibles en borde medial.",
-        "Trocánteres mayores y crestas ilíacas completos."
+        "Agujeros obturadores y alas ilíacas simétricas (sin rotación pélvica).",
+        "Cuellos femorales en perfil completo con trocánteres menores apenas visibles."
       ],
       errors: [
-        "Trocánter menor muy prominente: faltó rotación interna de 15°–20° (no forzar si hay trauma)."
+        "Sin rotación interna: trocánter menor prominente y cuello femoral acortado."
       ],
-      notes: "En trauma de cadera, nunca rotar internamente la extremidad afectada."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámaras L+R, 75 kVp / 16 mAs."
     },
     {
-      id: "pelvis-ped",
-      name: "Pelvis / Caderas Pediátricas AP",
-      region: "Pediátrico",
-      pediatric: true,
-      phantom: "pelvis",
-      posture: "Decúbito",
-      patientPosition: "Decúbito supino simétrico, piernas extendidas en posición neutra (rótulas al techo) sin rotación pélvica.",
-      centralRay: "Perpendicular (0°) al punto medio entre EIAS y sínfisis púbica.",
+      id: "cpn-waters",
+      name: "Cráneo / CPN Waters",
+      region: "Cráneo/Cara",
+      pediatric: false,
+      phantom: "skull",
+      mode: "Wallstand",
+      posture: "Wallstand (PA · Mentón apoyado)",
+      patientPosition: "De pie frente al Estativo Mural Digital, mentón apoyado extendiendo el cuello hasta que línea orbitomeatal forme 37° con el detector (LMM perpendicular).",
+      centralRay: "Perpendicular (0°) emergiendo por el acantion.",
       angle: 0,
       sid: 100,
-      detector: "24 × 30 cm horizontal · Sin Bucky en lactantes",
-      collimation: "Ajustada desde crestas ilíacas hasta tercio proximal femoral.",
-      respiration: "Disparo rápido sin movimiento.",
-      focus: "Fino · Técnica libre",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Estricta a macizo facial y senos paranasales.",
+      respiration: "Apnea breve.",
       tech: {
-        slim: { kvp: 60, mas: 2.5 },
-        std: { kvp: 64, mas: 4.0 },
-        large: { kvp: 70, mas: 7.0 }
+        slim: { kvp: 72, mas: 8 },
+        std: { kvp: 75, mas: 12 },
+        large: { kvp: 80, mas: 18 }
       },
       criteria: [
-        "Simetría exacta de alas ilíacas y agujeros obturadores (fundamental para medir índice acetabular).",
-        "Línea de Hilgenreiner y Perkins evaluables.",
-        "Cabezas/núcleos femorales y techos acetabulares nítidos."
+        "Peñascos proyectados inmediatamente por debajo del piso de los senos maxilares.",
+        "Distancia simétrica desde bordes laterales orbitarios a tabla externa del cráneo."
       ],
       errors: [
-        "Rotación pélvica invalida medición de displasia: verificar pelvis nivelada antes de disparar."
+        "Extensión insuficiente del cuello proyecta peñascos sobre senos maxilares."
       ],
-      notes: "Seguir norma local vigente respecto a blindaje gonadal (evitar tapar reparos acetabulares)."
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, AEC cámara C, 75 kVp / 12 mAs."
+    },
+    {
+      id: "craneo-caldwell",
+      name: "Cráneo / CPN Caldwell (-15° Caudal)",
+      region: "Cráneo/Cara",
+      pediatric: false,
+      phantom: "skull",
+      mode: "Wallstand",
+      posture: "Wallstand (PA · Frente y Nariz)",
+      patientPosition: "De pie frente al Estativo Mural Digital, frente y nariz apoyadas con línea orbitomeatal (LOM) estrictamente perpendicular al detector.",
+      centralRay: "Angulación caudal -15° emergiendo por el nasion.",
+      angle: -15,
+      sid: 100,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "1.2 mm (Grueso)",
+      focusMm: 1.2,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Ajustada a bóveda craneana, órbitas y senos frontales/etmoidales.",
+      respiration: "Apnea breve.",
+      tech: {
+        slim: { kvp: 72, mas: 7 },
+        std: { kvp: 75, mas: 10 },
+        large: { kvp: 80, mas: 16 }
+      },
+      criteria: [
+        "Peñascos proyectados en el tercio inferior de las órbitas.",
+        "Senos frontales y celdillas etmoidales despejados y simétricos."
+      ],
+      errors: [
+        "Sin angulación -15° caudal: los peñascos llenan completamente las órbitas."
+      ],
+      notes: "GE Optima XR646 · Wallstand 13:1, SID 100 cm, -15° caudal, AEC cámara C, 75 kVp / 10 mAs."
     },
     {
       id: "hombro-ap",
-      name: "Hombro AP (Rotación Externa)",
+      name: "Hombro AP Verdadera (Grashey)",
       region: "Ext. Superior",
       pediatric: false,
       phantom: "shoulder",
-      posture: "Bipedestación",
-      patientPosition: "De pie o supino, ligera rotación del cuerpo 10°–15° hacia el lado afectado si se busca espacio glenohumeral (Grashey) o plano coronal neutro; palma hacia adelante (epicóndilos paralelos al detector).",
-      centralRay: "Perpendicular (0°), 2.5 cm inferior a la apófisis coracoides.",
+      mode: "Wallstand",
+      posture: "Wallstand (Oblicua Post. 35°–45°)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital, rotar cuerpo 35°–45° hacia el lado afectado para alinear escápula paralela al detector, palma neutra/externa.",
+      centralRay: "Perpendicular (0°) a la articulación glenohumeral (2 cm inferior y medial a borde superolateral de cabeza humeral).",
       angle: 0,
       sid: 100,
-      detector: "24 × 30 cm horizontal · Con Bucky",
-      collimation: "Incluir clavícula distal, articulación AC, escápula superior y tercio proximal humeral.",
-      respiration: "Apnea durante disparo.",
-      focus: "Fino · AEC central o libre",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Incluir clavícula lateral, acromion, glenoides y tercio proximal de húmero.",
+      respiration: "Apnea breve.",
       tech: {
-        slim: { kvp: 66, mas: 7 },
+        slim: { kvp: 62, mas: 5 },
+        std: { kvp: 65, mas: 8 },
+        large: { kvp: 70, mas: 12 }
+      },
+      criteria: [
+        "Espacio articular glenohumeral completamente abierto (sin superposición cabeza-glenoides).",
+        "Cavidad glenoidea de perfil verdadero y espacio subacromial despejado."
+      ],
+      errors: [
+        "Rotación insuficiente (< 30°): cabeza humeral superpuesta sobre glenoides."
+      ],
+      notes: "GE Optima XR646 · Wallstand 13:1, foco fino 0.6 mm, AEC cámara C, 65 kVp / 8 mAs."
+    },
+    {
+      id: "hombro-y",
+      name: "Hombro Outlet / Y Escapular",
+      region: "Ext. Superior",
+      pediatric: false,
+      phantom: "shoulder",
+      mode: "Wallstand",
+      posture: "Wallstand (Oblicua Ant. 45°–60°)",
+      patientPosition: "De pie en PA oblicua apoyando hombro afectado en Estativo Mural Digital, rotar tronco 45°–60° hasta que cuerpo escapular quede perpendicular al detector.",
+      centralRay: "Perpendicular (0°) entrando por borde medial de la escápula hacia la articulación escapulohumeral.",
+      angle: 0,
+      sid: 100,
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Escápula completa, acromion, coracoides y cabeza humeral.",
+      respiration: "Apnea breve.",
+      tech: {
+        slim: { kvp: 66, mas: 6 },
         std: { kvp: 70, mas: 10 },
         large: { kvp: 76, mas: 16 }
       },
       criteria: [
-        "Troquíter (tubérculo mayor) de perfil en borde lateral.",
-        "Cabeza humeral, clavícula distal y articulación acromioclavicular completas.",
-        "Trabécula ósea y partes blandas periarticulares nítidas."
+        "Acromion y coracoides forman brazos superiores de la 'Y' con cuerpo escapular vertical.",
+        "Cabeza humeral centrada sobre la intersección de la 'Y' (descarta luxación anterior/posterior)."
       ],
       errors: [
-        "Troquíter superpuesto: girar palma completamente hacia adelante (rotación externa)."
+        "Rotación incorrecta superpone la escápula sobre la parrilla costal."
       ],
-      notes: "En trauma agudo realizar en posición neutra sin forzar rotación."
-    },
-    {
-      id: "codo-ped",
-      name: "Codo Pediátrico AP / Lateral",
-      region: "Pediátrico",
-      pediatric: true,
-      phantom: "knee_lat",
-      posture: "Sedestación",
-      patientPosition: "Sentado junto a mesa. Lateral: codo flexionado a 90° exactos, hombro descendido al mismo plano del codo, pulgar hacia arriba.",
-      centralRay: "Perpendicular (0°) al epicóndilo lateral / interlínea del codo.",
-      angle: 0,
-      sid: 100,
-      detector: "18 × 24 cm directo sobre mesa · Sin Bucky",
-      collimation: "Tercio distal del húmero hasta tercio proximal de radio y cúbito.",
-      respiration: "Inmovilización suave.",
-      focus: "Fino · Técnica libre",
-      tech: {
-        slim: { kvp: 50, mas: 1.6 },
-        std: { kvp: 54, mas: 2.2 },
-        large: { kvp: 58, mas: 3.2 }
-      },
-      criteria: [
-        "En lateral: flexión de 90° que permita evaluar signo de almohadilla grasa (fat pad).",
-        "Cóndilos humerales superpuestos en lateral.",
-        "Núcleos de osificación (CRITOE) y línea humeral anterior nítidos."
-      ],
-      errors: [
-        "Extensión excesiva en lateral borra el signo de la almohadilla grasa."
-      ],
-      notes: "Clave en urgencia pediátrica para descartar fractura supracondílea oculta."
-    },
-    {
-      id: "muneca-pa",
-      name: "Muñeca PA / Escafoides",
-      region: "Ext. Superior",
-      pediatric: false,
-      phantom: "hand",
-      posture: "Sedestación",
-      patientPosition: "Sentado al costado de la mesa, hombro-codo-muñeca en el mismo plano, antebrazo pronado y dedos semiflexionados para apoyar bien el carpo (para escafoides añadir desviación cubital).",
-      centralRay: "Perpendicular (0°) al centro del carpo (en escafoides dedicado: 10°–15° proximal hacia codo).",
-      angle: 0,
-      sid: 100,
-      detector: "18 × 24 cm directo sobre mesa · Sin Bucky",
-      collimation: "Tercio distal de radio/cúbito hasta mitad proximal de metacarpianos.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
-      tech: {
-        slim: { kvp: 50, mas: 2.2 },
-        std: { kvp: 54, mas: 3.2 },
-        large: { kvp: 58, mas: 4.5 }
-      },
-      criteria: [
-        "Huesos del carpo despejados y sin superposición excesiva.",
-        "Tercio distal de radio y cúbito + bases metacarpianas visibles.",
-        "Partes blandas y cortical fina nítidas."
-      ],
-      errors: [
-        "Escafoides acortado: sumar desviación cubital y ligera angulación proximal."
-      ],
-      notes: "Flexionar levemente los dedos acerca el carpo al detector."
-    },
-    {
-      id: "mano-pa",
-      name: "Mano PA y Oblicua",
-      region: "Ext. Superior",
-      pediatric: false,
-      phantom: "hand",
-      posture: "Sedestación (Wallstand inclinado / apoyo)",
-      patientPosition: "Antebrazo y palma planos sobre el FPD (Wallstand en posición horizontal o apoyo sin rejilla), dedos ligeramente separados (en oblicua: rotar 45° con cuña escalonada).",
-      centralRay: "Perpendicular (0°) a la 3ª articulación metacarpofalángica.",
-      angle: 0,
-      sid: 100,
-      detector: "FPD a-Si/CsI:Tl 41×41 cm · Sin rejilla (colimado)",
-      collimation: "Desde puntas de falanges distales hasta 2 cm proximal a la muñeca.",
-      respiration: "No requiere.",
-      focus: "0.6 mm (fino) · Técnica libre",
-      focusMm: 0.6,
-      cuMm: 0,
-      tech: {
-        slim: { kvp: 50, mas: 1.2 },
-        std: { kvp: 52, mas: 1.6 },
-        large: { kvp: 55, mas: 2.0 }
-      },
-      criteria: [
-        "Todas las falanges, metacarpianos y carpo incluidos.",
-        "Espacios interfalángicos y MCF abiertos sin superposición de partes blandas.",
-        "Concavidades simétricas de diáfisis metacarpianas en PA."
-      ],
-      errors: [
-        "Dedos superpuestos en oblicua: usar cuña de 45° manteniendo dedos paralelos al detector."
-      ],
-      notes: "GE Optima XR646 (100 cm SID, sin rejilla): 50–55 kVp, 1.2–2.0 mAs, foco fino 0.6 mm (mínima penumbra, 2.5 lp/mm Nyquist)."
+      notes: "GE Optima XR646 · Wallstand 13:1, foco fino 0.6 mm, AEC cámara C, 70 kVp / 10 mAs."
     },
     {
       id: "rodilla-ap",
-      name: "Rodilla AP",
+      name: "Rodilla AP con Carga",
       region: "Ext. Inferior",
       pediatric: false,
       phantom: "knee_ap",
-      posture: "Decúbito / Bipedestación",
-      patientPosition: "Supino (o de pie con carga si se solicita), pierna extendida con ligera rotación interna de 3°–5° para alinear línea interepicondílea paralela al detector.",
-      centralRay: "Perpendicular (0°) o 5° cefálico/caudal según espesor del muslo, 1.5 cm debajo del ápice rotuliano.",
+      mode: "Wallstand",
+      posture: "Wallstand (Bipedestación con Carga)",
+      patientPosition: "De pie con carga simétrica apoyando cara posterior de rodillas contra Estativo Mural Digital, leve rotación interna 3°–5° para línea interepicondílea paralela al detector.",
+      centralRay: "Perpendicular (0°) a 1.5 cm bajo el vértice rotuliano.",
       angle: 0,
       sid: 100,
-      detector: "24 × 30 cm vertical · Con Bucky (o sin Bucky en pacientes delgados)",
-      collimation: "Tercio distal de fémur hasta tercio proximal de tibia y peroné.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Tercio distal de fémur y tercio proximal de tibia/peroné.",
+      respiration: "No aplica (inmovilidad).",
       tech: {
-        slim: { kvp: 60, mas: 4.5 },
-        std: { kvp: 64, mas: 6.3 },
-        large: { kvp: 70, mas: 10.0 }
+        slim: { kvp: 60, mas: 3.5 },
+        std: { kvp: 62, mas: 5 },
+        large: { kvp: 66, mas: 8 }
       },
       criteria: [
-        "Interlínea femorotibial completamente abierta y simétrica.",
-        "Rótula centrada sobre cóndilos femorales.",
-        "Superposición mínima de cabeza del peroné con cóndilo tibial lateral."
+        "Espacios femorotibiales medial y lateral reales bajo carga fisiológica.",
+        "Rótula centrada y ligera superposición normal de cabeza del peroné con tibia."
       ],
       errors: [
-        "Interlínea cerrada: ajustar angulación 5° cefálico (muslo grueso) o 5° caudal (muslo delgado)."
+        "Sin carga real subestima el pinzamiento articular por artrosis."
       ],
-      notes: "Para evaluación de artrosis preferir AP bilateral en carga."
+      notes: "GE Optima XR646 · Wallstand 13:1, foco fino 0.6 mm, AEC cámara C, 62 kVp / 5 mAs."
     },
     {
-      id: "rodilla-lat",
-      name: "Rodilla Lateral",
+      id: "rodilla-rosenberg",
+      name: "Rodilla Rosenberg (PA 45° Carga, -10°)",
       region: "Ext. Inferior",
       pediatric: false,
-      phantom: "knee_lat",
-      posture: "Decúbito",
-      patientPosition: "Decúbito lateral sobre lado afectado, rodilla flexionada 20°–30° (máximo 10° si sospecha fractura de rótula), pierna contralateral detrás con soporte.",
-      centralRay: "5° a 7° cefálico entrando 2.5 cm distal al epicóndilo medial.",
-      angle: 5,
+      phantom: "knee_ap",
+      mode: "Wallstand",
+      posture: "Wallstand (PA con Carga · Flexión 45°)",
+      patientPosition: "De pie de frente al Estativo Mural Digital, rótulas apoyadas en el panel, rodillas flexionadas a 45° con carga simétrica.",
+      centralRay: "Angulación caudal -10° dirigida a la fosa poplítea (línea articular femorotibial).",
+      angle: -10,
       sid: 100,
-      detector: "24 × 30 cm vertical · Con Bucky o mesa directa",
-      collimation: "Incluir rótula completa, fémur distal y tibia proximal.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
+      receptor: "FPD 41×41 cm · Wallstand",
+      grid: "13:1",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: ["C"],
+      cuMm: 0,
+      collimation: "Articulación femorotibial y fosa intercondílea centradas.",
+      respiration: "No aplica (inmovilidad).",
       tech: {
-        slim: { kvp: 58, mas: 3.6 },
-        std: { kvp: 62, mas: 5.0 },
-        large: { kvp: 68, mas: 8.0 }
+        slim: { kvp: 62, mas: 4 },
+        std: { kvp: 65, mas: 6 },
+        large: { kvp: 70, mas: 10 }
       },
       criteria: [
-        "Cóndilos femorales perfectamente superpuestos.",
-        "Espacio femororrotuliano abierto con rótula de perfil.",
-        "Cabeza del peroné levemente superpuesta a tibia proximal."
+        "Fosa intercondílea amplia y despejada (sin superposición rotuliana).",
+        "Alta sensibilidad para pinzamiento compartimental posterior en artrosis."
       ],
       errors: [
-        "Cóndilos desdoblados en sentido craneocaudal: verificar angulación de 5°–7° cefálica."
+        "Olvidar angulación -10° caudal cierra las mesetas tibiales posteriores."
       ],
-      notes: "Si hay derrame articular, observar almohadilla grasa suprarrotuliana."
+      notes: "GE Optima XR646 · Wallstand 13:1, foco fino 0.6 mm, -10° caudal, AEC cámara C, 65 kVp / 6 mAs."
+    },
+    {
+      id: "mano-pa",
+      name: "Mano / Muñeca PA (Mesa Libre)",
+      region: "Ext. Superior",
+      pediatric: false,
+      phantom: "hand",
+      mode: "Table_Free",
+      posture: "Mesa Libre (Sin Bucky / Sin AEC)",
+      patientPosition: "Sentado junto a la mesa móvil radiolúcida; antebrazo y palma planos sobre FPD libre (sin rejilla), dedos levemente separados.",
+      centralRay: "Perpendicular (0°) a la 3.ª articulación metacarpofalángica (o centro del carpo en muñeca).",
+      angle: 0,
+      sid: 100,
+      receptor: "FPD libre 41×41 cm (Sin rejilla / Sin AEC)",
+      grid: "None",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: [],
+      cuMm: 0,
+      collimation: "Desde puntas de falanges distales hasta tercio distal de radio y cúbito.",
+      respiration: "No aplica (inmovilidad).",
+      tech: {
+        slim: { kvp: 50, mas: 1.2 },
+        std: { kvp: 52, mas: 1.6 },
+        large: { kvp: 55, mas: 2.2 }
+      },
+      criteria: [
+        "Espacios interfalángicos, MCF y carpianos abiertos con trabécula fina nítida (foco 0.6 mm).",
+        "Sin superposición de partes blandas entre dedos."
+      ],
+      errors: [
+        "Usar foco 1.2 mm degrada la nitidez de fracturas sutiles de escafoides."
+      ],
+      notes: "Modo Table_Free · Sin rejilla, sin AEC, foco fino 0.6 mm, 52 kVp / 1.6 mAs."
+    },
+    {
+      id: "codo-ped",
+      name: "Antebrazo / Codo AP y Lateral (Mesa Libre)",
+      region: "Ext. Superior",
+      pediatric: false,
+      phantom: "knee_lat",
+      mode: "Table_Free",
+      posture: "Mesa Libre (Codo 90° · Sin Bucky)",
+      patientPosition: "Sentado junto a la mesa móvil radiolúcida; hombro al mismo plano que el codo. En Lateral: codo flexionado a 90° exactos y pulgar hacia arriba sobre FPD libre.",
+      centralRay: "Perpendicular (0°) al epicóndilo lateral / línea articular del codo.",
+      angle: 0,
+      sid: 100,
+      receptor: "FPD libre 41×41 cm (Sin rejilla / Sin AEC)",
+      grid: "None",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: [],
+      cuMm: 0,
+      collimation: "Tercio distal de húmero y tercio proximal de radio/cúbito (incluir ambas articulaciones en antebrazo).",
+      respiration: "No aplica (inmovilidad).",
+      tech: {
+        slim: { kvp: 52, mas: 1.8 },
+        std: { kvp: 55, mas: 2.5 },
+        large: { kvp: 58, mas: 3.5 }
+      },
+      criteria: [
+        "Signo del ocho (superposición estricta de epicóndilos humerales) en lateral verdadera.",
+        "Almohadillas grasas anterior/posterior evaluables con claridad."
+      ],
+      errors: [
+        "Hombro más alto que el codo rota los cóndilos y falsea el signo de la almohadilla grasa."
+      ],
+      notes: "Modo Table_Free · Sin rejilla, sin AEC, foco fino 0.6 mm, 55 kVp / 2.5 mAs."
     },
     {
       id: "tobillo-mortaja",
-      name: "Tobillo AP / Mortaja (15° RI)",
+      name: "Tobillo / Pie AP, Oblicua y Lateral (Mesa Libre)",
       region: "Ext. Inferior",
       pediatric: false,
       phantom: "ankle",
-      posture: "Decúbito",
-      patientPosition: "Pierna extendida, pie en dorsiflexión neutra (90°), rotar toda la pierna internamente 15°–20° hasta que línea intermaleolar quede paralela al detector.",
-      centralRay: "Perpendicular (0°) al punto medio entre ambos maléolos.",
+      mode: "Table_Free",
+      posture: "Mesa Libre (Decúbito · Sin Bucky)",
+      patientPosition: "Sobre mesa móvil radiolúcida con FPD libre (sin rejilla ni AEC). En Mortaja: dorsiflexión neutra 90° y rotación interna 15°–20° de toda la pierna.",
+      centralRay: "Perpendicular (0°) al punto medio entre ambos maléolos (o base del 3.er metatarsiano en pie).",
       angle: 0,
       sid: 100,
-      detector: "24 × 30 cm directo sobre mesa · Sin Bucky",
-      collimation: "Tercio distal de tibia y peroné hasta base del 5° metatarsiano/astrágalo.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
+      receptor: "FPD libre 41×41 cm (Sin rejilla / Sin AEC)",
+      grid: "None",
+      focus: "0.6 mm (Fino)",
+      focusMm: 0.6,
+      aec: [],
+      cuMm: 0,
+      collimation: "Tercio distal de tibia/peroné, mortaja y tarso/metatarsianos según indicación.",
+      respiration: "No aplica (inmovilidad).",
       tech: {
-        slim: { kvp: 54, mas: 2.8 },
-        std: { kvp: 58, mas: 4.0 },
-        large: { kvp: 64, mas: 6.3 }
+        slim: { kvp: 55, mas: 1.8 },
+        std: { kvp: 58, mas: 2.5 },
+        large: { kvp: 62, mas: 3.6 }
       },
       criteria: [
-        "Mortaja tibioperoneo-astragalina abierta en forma uniforme (espacios medial, superior y lateral).",
-        "Maléolos medial y lateral de perfil sin superposición excesiva del peroné.",
-        "Sindesmosis evaluable."
+        "Mortaja tibio-peroneo-astragalina uniformemente abierta sin superposición tibioperonea.",
+        "Detalle cortical y trabecular fino en maléolos y base del 5.° metatarsiano."
       ],
       errors: [
-        "Espacio lateral cerrado: aumentar rotación interna de toda la pierna (no solo el pie) a 15°–20°."
+        "Rotación interna insuficiente deja el maléolo lateral superpuesto al astrágalo."
       ],
-      notes: "Siempre complementar con lateral estricta incluyendo base del 5° metatarsiano."
-    },
-    {
-      id: "pie-ap",
-      name: "Pie AP (Dorsoplantar) y Oblicua",
-      region: "Ext. Inferior",
-      pediatric: false,
-      phantom: "foot",
-      posture: "Sedestación",
-      patientPosition: "Planta del pie apoyada plana sobre el detector con rodilla flexionada (en oblicua: rotar pie medialmente 30°–40°).",
-      centralRay: "10° posterior (hacia el talón) dirigido a la base del 3er metatarsiano.",
-      angle: 10,
-      sid: 100,
-      detector: "24 × 30 cm directo sobre mesa · Sin Bucky",
-      collimation: "Desde falanges distales hasta tarso posterior.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
-      tech: {
-        slim: { kvp: 50, mas: 2.2 },
-        std: { kvp: 54, mas: 3.2 },
-        large: { kvp: 58, mas: 4.5 }
-      },
-      criteria: [
-        "Todos los dedos, metatarsianos y tarso incluidos sin cortes.",
-        "Espacios tarsometatarsianos e intermetatarsianos abiertos.",
-        "Densidad equilibrada entre falanges y tarso."
-      ],
-      errors: [
-        "Articulaciones tarsometatarsianas cerradas: aplicar angulación de 10° hacia el talón."
-      ],
-      notes: "La oblicua medial de 30°–40° despeja cuboides y base del 5° metatarsiano."
-    },
-    {
-      id: "cpn-waters",
-      name: "Cavidades Paranasales (Waters)",
-      region: "Cráneo/Cara",
-      pediatric: false,
-      phantom: "skull",
-      posture: "Bipedestación",
-      patientPosition: "De pie o sentado frente al estativo, mentón apoyado y cuello extendido para que línea orbitomeatal forme 37° con el detector (punta nasal a ~2 cm del estativo).",
-      centralRay: "Perpendicular (0°) saliendo por el acantión.",
-      angle: 0,
-      sid: 100,
-      detector: "24 × 30 cm vertical · Con Bucky",
-      collimation: "Ajustada al macizo facial y senos paranasales.",
-      respiration: "Apnea durante el disparo.",
-      focus: "Fino · Técnica libre o AEC central",
-      tech: {
-        slim: { kvp: 72, mas: 12 },
-        std: { kvp: 76, mas: 18 },
-        large: { kvp: 82, mas: 26 }
-      },
-      criteria: [
-        "Peñascos proyectados inmediatamente por debajo de los pisos de senos maxilares.",
-        "Distancia igual entre borde lateral orbitario y tabla craneal (sin rotación).",
-        "Senos maxilares despejados permitiendo ver niveles hidroaéreos."
-      ],
-      errors: [
-        "Peñascos tapan senos maxilares: extender un poco más el mentón."
-      ],
-      notes: "Realizar siempre en posición erecta para demostrar niveles líquidos."
-    },
-    {
-      id: "antebrazo-ped",
-      name: "Antebrazo / Muñeca Pediátrica",
-      region: "Pediátrico",
-      pediatric: true,
-      phantom: "hand",
-      posture: "Sedestación",
-      patientPosition: "Brazo apoyado plano sobre detector directo en mesa; incluir siempre articulación proximal y distal cuando se evalúa antebrazo completo.",
-      centralRay: "Perpendicular (0°) al punto medio del antebrazo o carpo.",
-      angle: 0,
-      sid: 100,
-      detector: "18 × 24 cm o 24 × 30 cm · Sin Bucky",
-      collimation: "Estricta a la extremidad en estudio.",
-      respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
-      tech: {
-        slim: { kvp: 48, mas: 1.4 },
-        std: { kvp: 50, mas: 1.8 },
-        large: { kvp: 54, mas: 2.5 }
-      },
-      criteria: [
-        "Cortical ósea fina nítida para detectar fracturas en tallo verde o torus.",
-        "Fisis (cartílago de crecimiento) claramente delimitada.",
-        "Articulación adyacente incluida según indicación."
-      ],
-      errors: [
-        "Rotación del antebrazo en AP (cruce de radio sobre cúbito): asegurar palma completamente supinada en AP."
-      ],
-      notes: "Usar baja dosis y colimación ajustada en pacientes pediátricos."
+      notes: "Modo Table_Free · Sin rejilla, sin AEC, foco fino 0.6 mm, 58 kVp / 2.5 mAs."
     }
   ];
 
@@ -1479,6 +1531,13 @@
       if (!proj) return;
       const t = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 75, mas: 10 };
       const bf = getHabitusFactor(habitus);
+      const mode = proj.mode || "Wallstand";
+      const isTableFree = mode === "Table_Free";
+      const aecChambers = isTableFree
+        ? []
+        : Array.isArray(proj.aec) && proj.aec.length > 0
+          ? proj.aec.slice()
+          : ["C"];
       simState = {
         kvp: Math.max(40, Math.min(150, Number(t.kvp) || 75)),
         mas: Math.max(0.25, Math.min(630, Number(t.mas) || 10)),
@@ -1488,7 +1547,12 @@
         bodyFactor: bf,
         bodyRef: bf,
         focusMm: getDefaultFocusMm(proj),
-        cuMm: getDefaultCuMm(proj)
+        cuMm: getDefaultCuMm(proj),
+        mode,
+        grid: proj.grid || (isTableFree ? "None" : "13:1"),
+        aecChambers,
+        aecActive: !isTableFree && aecChambers.length > 0,
+        segmentMas: Array.isArray(proj.segmentMas) ? proj.segmentMas.slice() : null
       };
     }
 
@@ -1640,8 +1704,72 @@
       simHero.appendChild(radPane);
       detailPanel.appendChild(simHero);
 
-      // ==================== BANDA 3: CONSOLA XR646 (DEI + SLIDERS) ====================
+      // ==================== BANDA 3: CONSOLA XR646 (MODO + AEC 3 CÁMARAS + DEI + SLIDERS) ====================
       const simCard = el("section", "rg-console-strip");
+
+      const xrMode = simState.mode || proj.mode || "Wallstand";
+      const isTableFree = xrMode === "Table_Free";
+      const isAutoPaste = xrMode === "Auto_Image_Paste";
+
+      // Barra de modo de sala + rejilla + AEC 3 cámaras (L / C / R)
+      const modeBar = el("div", "rg-xr-modebar");
+      const modePills = el("div", "rg-mode-pills");
+      const modeBadgeClass = isAutoPaste
+        ? "rg-mode-badge mode-paste"
+        : isTableFree
+          ? "rg-mode-badge mode-table"
+          : "rg-mode-badge mode-wallstand";
+      const modeBadgeText = isAutoPaste
+        ? "📏 Auto Image Paste (GE Long-Length Stand · 180 cm)"
+        : isTableFree
+          ? "🛏️ Mesa Libre (Table_Free · Sin Bucky / Sin AEC)"
+          : "🖥️ Wallstand Digital 5136848-2 (Estativo Mural)";
+      modePills.appendChild(el("span", modeBadgeClass, modeBadgeText));
+
+      const gridText = simState.grid === "None" ? "Sin rejilla" : "Rejilla " + (simState.grid || "13:1");
+      modePills.appendChild(el("span", "rg-grid-chip", gridText));
+
+      const segChip = isAutoPaste && Array.isArray(simState.segmentMas)
+        ? el("span", "rg-seg-chip", "")
+        : null;
+      if (segChip) modePills.appendChild(segChip);
+
+      const aecGroup = el("div", "rg-aec-group");
+      aecGroup.appendChild(el("span", "rg-aec-label", "AEC 3 cámaras:"));
+      const aecBtns = {};
+      ["L", "C", "R"].forEach((ch) => {
+        const b = el("button", "rg-aec-btn", ch);
+        b.type = "button";
+        b.disabled = isTableFree;
+        b.title = isTableFree ? "AEC no disponible en Mesa Libre" : "Cámara AEC " + ch;
+        aecBtns[ch] = b;
+        aecGroup.appendChild(b);
+      });
+      const aecStateBtn = el("button", "rg-aec-state", "");
+      aecStateBtn.type = "button";
+      aecStateBtn.disabled = isTableFree;
+      aecGroup.appendChild(aecStateBtn);
+
+      modeBar.appendChild(modePills);
+      modeBar.appendChild(aecGroup);
+      simCard.appendChild(modeBar);
+
+      function syncAecUi() {
+        const activeList = Array.isArray(simState.aecChambers) ? simState.aecChambers : [];
+        ["L", "C", "R"].forEach((ch) => {
+          aecBtns[ch].classList.toggle("is-active", !isTableFree && simState.aecActive && activeList.includes(ch));
+        });
+        aecStateBtn.classList.remove("is-on", "is-disabled");
+        if (isTableFree) {
+          aecStateBtn.classList.add("is-disabled");
+          aecStateBtn.textContent = "SIN AEC · MANUAL";
+        } else if (simState.aecActive && activeList.length > 0) {
+          aecStateBtn.classList.add("is-on");
+          aecStateBtn.textContent = "AEC ON (" + activeList.join("+") + ")";
+        } else {
+          aecStateBtn.textContent = "MANUAL (AEC OFF)";
+        }
+      }
 
       // Barra de Índice de Exposición y veredicto diagnóstico
       const eiBar = el("div", "rg-ei-bar");
@@ -1684,22 +1812,75 @@
       const masMax = Math.min(630, Math.max(4, Math.round(optTech.mas * 3.0 * 10) / 10));
       const masStep = optTech.mas < 3 ? 0.1 : optTech.mas < 15 ? 0.25 : 1;
 
+      function applyAecAutoMas() {
+        if (isTableFree || !simState.aecActive) return;
+        const optKvp = Math.max(40, Math.min(150, Number(optTech.kvp) || 75));
+        const optMas = Math.max(0.25, Math.min(630, Number(optTech.mas) || 10));
+        const optSid = Math.max(80, Number(proj.sid) || 100);
+        const optCu = getDefaultCuMm(proj);
+        const kvpRatio = simState.kvp / optKvp;
+        const sidRatio = optSid / simState.sid;
+        const cuRatio = Math.exp(-((simState.cuMm || 0) - optCu) * 1.9 * (70 / simState.kvp));
+        const softAtten = Math.exp(-1.65 * ((simState.bodyFactor || 1.0) - (simState.bodyRef || 1.0)) * (optKvp / simState.kvp));
+        const neededMas = optMas / Math.max(0.08, Math.pow(kvpRatio, 4) * Math.pow(sidRatio, 2) * softAtten * cuRatio);
+        const clamped = Math.max(0.25, Math.min(630, Math.round(neededMas * 10) / 10));
+        simState.mas = clamped;
+        slMas.inp.value = String(Math.max(masMin, Math.min(masMax, clamped)));
+        slMas.valEl.textContent = clamped + " mAs (AEC)";
+      }
+
       const slKvp = makeSlider("kVp (JEDI HF)", kvpMin, kvpMax, 1, simState.kvp, "kVp", (v) => {
         simState.kvp = v;
+        applyAecAutoMas();
         refreshSimulator();
       });
       const slMas = makeSlider("mAs (DQE 68%)", masMin, masMax, masStep, simState.mas, "mAs", (v) => {
         simState.mas = v;
+        if (!isTableFree && simState.aecActive) {
+          simState.aecActive = false;
+          syncAecUi();
+        }
         refreshSimulator();
       });
       const slSid = makeSlider("DFI / SID", 80, 200, 5, simState.sid, "cm", (v) => {
         simState.sid = v;
+        applyAecAutoMas();
         refreshSimulator();
       });
       const slRot = makeSlider("Rotación fantoma", -15, 15, 1, simState.rotation, "°", (v) => {
         simState.rotation = v;
         refreshSimulator();
       });
+
+      if (!isTableFree) {
+        ["L", "C", "R"].forEach((ch) => {
+          aecBtns[ch].addEventListener("click", () => {
+            const list = Array.isArray(simState.aecChambers) ? simState.aecChambers.slice() : [];
+            const idx = list.indexOf(ch);
+            if (idx >= 0) list.splice(idx, 1);
+            else list.push(ch);
+            simState.aecChambers = list;
+            simState.aecActive = list.length > 0;
+            syncAecUi();
+            if (simState.aecActive) applyAecAutoMas();
+            refreshSimulator();
+          });
+        });
+        aecStateBtn.addEventListener("click", () => {
+          if (simState.aecActive) {
+            simState.aecActive = false;
+          } else {
+            if (!simState.aecChambers || simState.aecChambers.length === 0) {
+              simState.aecChambers = Array.isArray(proj.aec) && proj.aec.length ? proj.aec.slice() : ["C"];
+            }
+            simState.aecActive = true;
+            applyAecAutoMas();
+          }
+          syncAecUi();
+          refreshSimulator();
+        });
+      }
+      syncAecUi();
 
       const formatAngle = (deg) => {
         if (deg > 0) return "+" + deg + "° Cef.";
@@ -1723,6 +1904,7 @@
         "%",
         (v) => {
           simState.bodyFactor = v / 100;
+          applyAecAutoMas();
           refreshSimulator();
         }
       );
@@ -1772,6 +1954,7 @@
       selCu.addEventListener("change", () => {
         simState.cuMm = parseFloat(selCu.value);
         valCu.textContent = simState.cuMm + " mm Cu";
+        applyAecAutoMas();
         refreshSimulator();
       });
       fCu.appendChild(topCu);
@@ -1785,6 +1968,15 @@
       }
 
       function refreshSimulator() {
+        // Actualizar mAs por segmento en Auto Image Paste (escalado proporcional al mAs activo)
+        if (segChip && Array.isArray(proj.segmentMas)) {
+          const baseMas = Math.max(0.25, Number(optTech.mas) || 20);
+          const scale = (Number(simState.mas) || baseMas) / baseMas;
+          const liveSegs = proj.segmentMas.map((m) => Math.max(1, Math.round(m * scale)));
+          simState.segmentMas = liveSegs;
+          segChip.textContent = "mAs/seg: " + liveSegs.join(" / ") + " mAs";
+        }
+
         let simOut;
         if (engine3d) {
           simOut = engine3d.update(proj, optTech, simState);
@@ -1853,10 +2045,13 @@
         valFocus.textContent = simState.focusMm + " mm";
         selCu.value = String(simState.cuMm);
         valCu.textContent = simState.cuMm + " mm Cu";
+        syncAecUi();
         refreshSimulator();
       });
 
       btnErr.addEventListener("click", () => {
+        simState.aecActive = false;
+        syncAecUi();
         simState.rotation = 10;
         simState.mas = Math.max(masMin, Math.round(optTech.mas * 0.45 * 10) / 10);
         slMas.inp.value = String(simState.mas);
