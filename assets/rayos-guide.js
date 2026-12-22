@@ -11,7 +11,7 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "rayos_guide_catalog_v1";
+  const STORAGE_KEY = "rayos_guide_catalog_v2_xr646";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const REGIONS = [
@@ -19,6 +19,7 @@
     "Tórax",
     "Abdomen",
     "Columna",
+    "Stitching / Largo",
     "Pelvis/Cadera",
     "Ext. Superior",
     "Ext. Inferior",
@@ -32,6 +33,9 @@
     { value: "abdomen", label: "Abdomen" },
     { value: "spine_ap", label: "Columna AP" },
     { value: "spine_lat", label: "Columna Lateral" },
+    { value: "whole_spine_ap", label: "Columna Total AP (Stitching)" },
+    { value: "whole_spine_lat", label: "Columna Total Lat (Stitching)" },
+    { value: "long_legs_ap", label: "Telemetría EEII (Stitching)" },
     { value: "pelvis", label: "Pelvis / Caderas" },
     { value: "shoulder", label: "Hombro" },
     { value: "hand", label: "Mano / Muñeca" },
@@ -50,31 +54,133 @@
       pediatric: false,
       phantom: "chest_pa",
       posture: "Bipedestación",
-      patientPosition: "Pecho apoyado en estativo mural, mentón elevado, dorsos de manos en caderas rotando hombros hacia adelante para desplazar escápulas.",
+      patientPosition: "Pecho apoyado en Estativo Mural Digital (Wallstand 41×41 cm), mentón elevado, dorsos de manos en caderas rotando hombros hacia adelante para desplazar escápulas.",
       centralRay: "Perpendicular (0°) al plano medio sagital a nivel de T7 (ángulos inferiores de escápulas).",
       angle: 0,
       sid: 180,
-      detector: "35 × 43 cm (vertical u horizontal según biotipo) · Con Bucky",
+      detector: "FPD a-Si/CsI:Tl 41×41 cm · Rejilla 13:1 (Wallstand)",
       collimation: "Desde vértices pulmonares hasta ángulos costofrénicos laterales, incluyendo piel lateral.",
-      respiration: "Apnea en segunda inspiración máxima profunda.",
-      focus: "Grueso · AEC cámaras laterales",
+      respiration: "Apnea en segunda inspiración máxima profunda (~3–5 ms).",
+      focus: "1.2 mm · AEC cámaras laterales (DEI ~1.0)",
+      focusMm: 1.2,
+      cuMm: 0.1,
       tech: {
-        slim: { kvp: 108, mas: 1.8 },
-        std: { kvp: 115, mas: 2.5 },
-        large: { kvp: 122, mas: 4.0 }
+        slim: { kvp: 115, mas: 1.6 },
+        std: { kvp: 120, mas: 2.0 },
+        large: { kvp: 125, mas: 2.5 }
       },
       criteria: [
         "9 a 10 arcos costales posteriores visibles sobre el diafragma.",
         "Clavículas equidistantes de las apófisis espinosas (sin rotación).",
         "Escápulas proyectadas fuera de los campos pulmonares.",
         "Vértices pulmonares y ambos senos costofrénicos incluidos completos.",
-        "Columna dorsal apenas visible a través de la silueta cardíaca."
+        "Columna dorsal apenas visible a través de la silueta cardíaca (Tissue Equalization 14-bit)."
       ],
       errors: [
-        "Rotación: si una clavícula queda más cerca de la línea media, re-alinear hombros paralelos al detector.",
+        "Rotación: si una clavícula queda más cerca de la línea media, re-alinear hombros paralelos al Wallstand.",
         "Escasa inspiración (< 8 arcos): repetir instruyendo inspiración profunda sostenida."
       ],
-      notes: "Usar alto kVp para reducir contraste óseo y optimizar visualización del parénquima."
+      notes: "GE Optima XR646 (DQE ~68%): 115–125 kVp, 1.6–2.5 mAs, foco 1.2 mm (~3–5 ms), objetivo AEC 2.5–3.5 µGy (DEI ~1.0)."
+    },
+    {
+      id: "stitch-spine-ap",
+      name: "Columna Total AP (Auto-Image Paste / Stitching)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "whole_spine_ap",
+      posture: "Bipedestación (GE Long-Length Stand)",
+      patientPosition: "De pie sobre base en U graduada del GE Long-Length Patient Stand, espalda contra Wallstand, manos suaves en la barra de apoyo sin elevar hombros ni rotar pelvis.",
+      centralRay: "3 exposiciones secuenciales sincronizadas (inclinación OTS + seguimiento vertical Wallstand) cubriendo C1 a pelvis (~120 cm).",
+      angle: 0,
+      sid: 180,
+      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
+      collimation: "Estrecha lateralmente a la columna y crestas ilíacas; longitud total C1–sacro/pelvis.",
+      respiration: "Apnea suave y sin movimiento durante los 3 disparos secuenciales.",
+      focus: "1.2 mm · Modulación mAs por segmento + LUT 14-bit",
+      focusMm: 1.2,
+      cuMm: 0.1,
+      tech: {
+        slim: { kvp: 76, mas: 15 },
+        std: { kvp: 82, mas: 24 },
+        large: { kvp: 90, mas: 38 }
+      },
+      criteria: [
+        "Continuidad anatómica exacta desde C1 hasta pelvis/cabezas femorales sin escalones de ensamblaje.",
+        "Marcadores fiduciales visibles y alineados para calibración de ángulos de Cobb.",
+        "Densidad homogénea entre segmento cérvico-torácico (75–85 kVp) y lumbo-pélvico (85–95 kVp) vía LUT 14-bit.",
+        "Ausencia de movimiento entre exposiciones secuenciales."
+      ],
+      errors: [
+        "Escalón en unión de segmentos: reforzar inmovilización en el GE Patient Stand y apnea sostenida.",
+        "Sobre/subexposición lumbar: activar modulación de mAs por segmento (15–40 mAs)."
+      ],
+      notes: "GE Auto-Image Paste: 180 cm SID, rejilla 13:1, foco 1.2 mm. Seg. 1–2 (cervical/torácica): 75–85 kVp; Seg. 3 (lumbar/pelvis): 85–95 kVp."
+    },
+    {
+      id: "stitch-spine-lat",
+      name: "Columna Total Lateral (Auto-Image Paste / Stitching)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "whole_spine_lat",
+      posture: "Bipedestación (GE Long-Length Stand)",
+      patientPosition: "Lateral estricta en GE Long-Length Patient Stand, brazos apoyados adelante sobre la barra/manillar o puños en clavículas para despejar columna dorsal sin proyectar húmeros.",
+      centralRay: "3 exposiciones secuenciales sincronizadas (OTS tilting + Wallstand tracking) en línea medio axilar.",
+      angle: 0,
+      sid: 180,
+      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
+      collimation: "Desde conducto auditivo externo / C1 hasta cabezas femorales y sacro.",
+      respiration: "Apnea tranquila y postura fija durante los 3 segmentos.",
+      focus: "1.2 mm · Modulación mAs por segmento + LUT 14-bit",
+      focusMm: 1.2,
+      cuMm: 0.1,
+      tech: {
+        slim: { kvp: 80, mas: 18 },
+        std: { kvp: 88, mas: 28 },
+        large: { kvp: 95, mas: 40 }
+      },
+      criteria: [
+        "Evaluación completa del balance sagital desde C2 hasta cabezas femorales superpuestas.",
+        "Curvas cervical, cifosis dorsal y lordosis lumbar continuas sin artefacto de unión.",
+        "Marcadores fiduciales nítidos y densidad equilibrada en toda la longitud."
+      ],
+      errors: [
+        "Cabezas femorales no incluidas: extender límite inferior del segmento 3 por debajo de trocánteres.",
+        "Húmeros tapan columna dorsal: adelantar codos apoyando manos en la barra frontal."
+      ],
+      notes: "GE Auto-Image Paste Lateral: 180 cm SID, 75–85 kVp (cervico-torácica) a 85–95 kVp (lumbar/pelvis), 15–40 mAs por segmento."
+    },
+    {
+      id: "stitch-eeii",
+      name: "Telemetría EEII / Escanograma (Auto-Image Paste)",
+      region: "Stitching / Largo",
+      pediatric: false,
+      phantom: "long_legs_ap",
+      posture: "Bipedestación (GE Long-Length Stand)",
+      patientPosition: "De pie con carga simétrica sobre la base en U graduada del GE Long-Length Stand, rótulas estrictamente al frente (evitar rotación de caderas/rodillas), manos en la barra superior.",
+      centralRay: "3 exposiciones secuenciales sincronizadas (OTS tilting + Wallstand tracking) cubriendo caderas, rodillas y tobillos.",
+      angle: 0,
+      sid: 180,
+      detector: "FPD 41×41 cm · 3 segmentos solapados · Rejilla 13:1 + regla fiducial",
+      collimation: "Incluir ambas extremidades inferiores desde techos acetabulares hasta mortajas tibioperoneas.",
+      respiration: "Inmovilización completa durante la secuencia.",
+      focus: "1.2 mm · Modulación mAs por segmento (8–20 mAs)",
+      focusMm: 1.2,
+      cuMm: 0,
+      tech: {
+        slim: { kvp: 70, mas: 8 },
+        std: { kvp: 75, mas: 14 },
+        large: { kvp: 80, mas: 20 }
+      },
+      criteria: [
+        "Inclusión completa bilateral de cabezas femorales, interlíneas de rodillas y tobillos en un solo eje.",
+        "Rótulas centradas sobre cóndilos femorales (fundamental para medición de eje mecánico / varo-valgo).",
+        "Regla graduada y marcadores fiduciales calibrados sin desplazamiento entre segmentos."
+      ],
+      errors: [
+        "Rotación externa de piernas falsea medición de alineación: verificar rótulas al frente antes de iniciar.",
+        "Tobillos cortados: alinear pies sobre las marcas graduadas de la base en U."
+      ],
+      notes: "GE Auto-Image Paste EEII: 180 cm SID, rejilla 13:1, foco 1.2 mm, 70–80 kVp y 8–20 mAs modulados por segmento (cadera a tobillo)."
     },
     {
       id: "torax-lat",
@@ -297,19 +403,21 @@
       region: "Columna",
       pediatric: false,
       phantom: "spine_ap",
-      posture: "Decúbito",
-      patientPosition: "Decúbito supino con rodillas y caderas flexionadas (pies apoyados en mesa) para rectificar lordosis lumbar.",
+      posture: "Bipedestación (Wallstand)",
+      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital (sala sin mesa) o en camilla con detector portátil; rodillas ligeramente relajadas para reducir lordosis.",
       centralRay: "Perpendicular (0°) a nivel de crestas ilíacas (L4) o 3 cm arriba para incluir T12–S1.",
       angle: 0,
       sid: 100,
-      detector: "35 × 43 cm vertical · Con Bucky",
+      detector: "FPD a-Si/CsI:Tl 41×41 cm · Rejilla 13:1 (Wallstand)",
       collimation: "Estrecha lateralmente a bordes de psoas/articulaciones sacroilíacas (mejora drásticamente el contraste).",
       respiration: "Apnea en espiración.",
-      focus: "Grueso · AEC cámara central",
+      focus: "1.2 mm · AEC cámara central (DEI ~1.0)",
+      focusMm: 1.2,
+      cuMm: 0,
       tech: {
-        slim: { kvp: 76, mas: 18 },
-        std: { kvp: 80, mas: 28 },
-        large: { kvp: 86, mas: 45 }
+        slim: { kvp: 75, mas: 16 },
+        std: { kvp: 78, mas: 20 },
+        large: { kvp: 80, mas: 25 }
       },
       criteria: [
         "Cuerpos vertebrales desde T12 hasta S1 incluidos.",
@@ -318,9 +426,9 @@
         "Espacios intervertebrales abiertos."
       ],
       errors: [
-        "Espacios cerrados por lordosis: flexionar más rodillas en decúbito supino."
+        "Espacios cerrados por lordosis: relajar rodillas y alinear espalda contra el Wallstand."
       ],
-      notes: "Colimar bien lateralmente reduce radiación dispersa y mejora nitidez ósea."
+      notes: "GE Optima XR646 (100 cm SID): 75–80 kVp, 16–25 mAs, foco 1.2 mm. Colimar lateralmente reduce dispersión."
     },
     {
       id: "lumbar-lat",
@@ -509,19 +617,21 @@
       region: "Ext. Superior",
       pediatric: false,
       phantom: "hand",
-      posture: "Sedestación",
-      patientPosition: "Antebrazo y palma planos sobre el detector, dedos ligeramente separados (en oblicua: rotar 45° con dedos apoyados en esponja escalonada).",
+      posture: "Sedestación (Wallstand inclinado / apoyo)",
+      patientPosition: "Antebrazo y palma planos sobre el FPD (Wallstand en posición horizontal o apoyo sin rejilla), dedos ligeramente separados (en oblicua: rotar 45° con cuña escalonada).",
       centralRay: "Perpendicular (0°) a la 3ª articulación metacarpofalángica.",
       angle: 0,
       sid: 100,
-      detector: "24 × 30 cm directo sobre mesa · Sin Bucky",
+      detector: "FPD a-Si/CsI:Tl 41×41 cm · Sin rejilla (colimado)",
       collimation: "Desde puntas de falanges distales hasta 2 cm proximal a la muñeca.",
       respiration: "No requiere.",
-      focus: "Fino · Técnica libre",
+      focus: "0.6 mm (fino) · Técnica libre",
+      focusMm: 0.6,
+      cuMm: 0,
       tech: {
-        slim: { kvp: 48, mas: 1.8 },
-        std: { kvp: 52, mas: 2.5 },
-        large: { kvp: 56, mas: 3.6 }
+        slim: { kvp: 50, mas: 1.2 },
+        std: { kvp: 52, mas: 1.6 },
+        large: { kvp: 55, mas: 2.0 }
       },
       criteria: [
         "Todas las falanges, metacarpianos y carpo incluidos.",
@@ -531,7 +641,7 @@
       errors: [
         "Dedos superpuestos en oblicua: usar cuña de 45° manteniendo dedos paralelos al detector."
       ],
-      notes: "Excelente detalle trabecular con kVp bajo (50–54) y foco fino."
+      notes: "GE Optima XR646 (100 cm SID, sin rejilla): 50–55 kVp, 1.2–2.0 mAs, foco fino 0.6 mm (mínima penumbra, 2.5 lp/mm Nyquist)."
     },
     {
       id: "rodilla-ap",
@@ -1156,9 +1266,13 @@
     // Encabezado superior
     const topbar = el("div", "rg-topbar");
     const titleBlock = el("div", "rg-title-block");
-    titleBlock.appendChild(el("h1", "", "Guía de Rayos y Simulador de Fantomas"));
+    titleBlock.appendChild(el("h1", "", "Guía de Rayos · GE Optima XR646"));
     titleBlock.appendChild(
-      el("p", "", "Posicionamiento, técnica referencial editable y simulación en vivo de criterios diagnósticos.")
+      el(
+        "p",
+        "",
+        "JEDI HF 65 kW (40–150 kVp) · OTS + Wallstand Digital 41×41 cm (FPD a-Si/CsI:Tl, 200 µm, DQE ~68%, 14-bit) · Auto-Image Paste."
+      )
     );
 
     const toolbar = el("div", "rg-toolbar");
@@ -1188,7 +1302,7 @@
     const searchRow = el("div", "rg-search-row");
     const searchInput = el("input", "rg-search-input");
     searchInput.type = "search";
-    searchInput.placeholder = "Buscar proyección (ej. Tórax PA, Mortaja, Escafoides, Pediátrico, Lumbar)...";
+    searchInput.placeholder = "Buscar proyección (ej. Tórax PA, Stitching, Columna Total, EEII, Mano, Lumbar)...";
     searchInput.autocomplete = "off";
     searchRow.appendChild(searchInput);
     filterCard.appendChild(searchRow);
@@ -1234,17 +1348,31 @@
       return 1.0;
     }
 
+    function getDefaultFocusMm(proj) {
+      if (proj && (proj.focusMm === 0.6 || proj.focusMm === 1.2)) return proj.focusMm;
+      const txt = ((proj && proj.focus) || "").toLowerCase();
+      if (txt.indexOf("0.6") !== -1 || txt.indexOf("fino") !== -1) return 0.6;
+      return 1.2;
+    }
+
+    function getDefaultCuMm(proj) {
+      if (proj && typeof proj.cuMm === "number") return proj.cuMm;
+      return proj && proj.pediatric ? 0.1 : 0;
+    }
+
     function syncSimToOptimum(proj) {
       if (!proj) return;
-      const t = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 70, mas: 10 };
+      const t = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 75, mas: 10 };
       const bf = getHabitusFactor(habitus);
       simState = {
-        kvp: Number(t.kvp) || 70,
-        mas: Number(t.mas) || 10,
+        kvp: Math.max(40, Math.min(150, Number(t.kvp) || 75)),
+        mas: Math.max(0.25, Math.min(630, Number(t.mas) || 10)),
         sid: Number(proj.sid) || 100,
         rotation: 0,
         bodyFactor: bf,
-        bodyRef: bf
+        bodyRef: bf,
+        focusMm: getDefaultFocusMm(proj),
+        cuMm: getDefaultCuMm(proj)
       };
     }
 
@@ -1462,17 +1590,18 @@
         return { inp, valEl, unit };
       }
 
+      // Límites del generador JEDI HF (40–150 kVp paso 1, 0.25–630 mAs)
       const kvpMin = Math.max(40, Math.round(optTech.kvp * 0.65));
-      const kvpMax = Math.min(140, Math.round(optTech.kvp * 1.35));
-      const masMin = Math.max(0.5, Math.round(optTech.mas * 0.25 * 10) / 10);
-      const masMax = Math.max(5, Math.round(optTech.mas * 2.5 * 10) / 10);
-      const masStep = optTech.mas < 5 ? 0.2 : optTech.mas < 20 ? 0.5 : 1;
+      const kvpMax = Math.min(150, Math.round(optTech.kvp * 1.35));
+      const masMin = Math.max(0.25, Math.round(optTech.mas * 0.25 * 100) / 100);
+      const masMax = Math.min(630, Math.max(4, Math.round(optTech.mas * 3.0 * 10) / 10));
+      const masStep = optTech.mas < 3 ? 0.1 : optTech.mas < 15 ? 0.25 : 1;
 
-      const slKvp = makeSlider("kVp", kvpMin, kvpMax, 1, simState.kvp, "kVp", (v) => {
+      const slKvp = makeSlider("kVp (JEDI HF)", kvpMin, kvpMax, 1, simState.kvp, "kVp", (v) => {
         simState.kvp = v;
         refreshSimulator();
       });
-      const slMas = makeSlider("mAs", masMin, masMax, masStep, simState.mas, "mAs", (v) => {
+      const slMas = makeSlider("mAs (DQE 68%)", masMin, masMax, masStep, simState.mas, "mAs", (v) => {
         simState.mas = v;
         refreshSimulator();
       });
@@ -1496,6 +1625,58 @@
           refreshSimulator();
         }
       );
+
+      // Selectores de hardware XR646: Foco dual (0.6 / 1.2 mm) y Filtración adicional Cu
+      const fFocus = el("div", "rg-slider-field");
+      const topFocus = el("div", "rg-slider-top");
+      topFocus.appendChild(el("span", "", "Foco tubo (penumbra)"));
+      const valFocus = el("strong", "", (simState.focusMm || 1.2) + " mm");
+      topFocus.appendChild(valFocus);
+      const selFocus = el("select", "sc-select");
+      [
+        { v: "0.6", l: "0.6 mm (Fino · Ext./Ped.)" },
+        { v: "1.2", l: "1.2 mm (Grueso · Alta pot.)" }
+      ].forEach((o) => {
+        const opt = el("option", "", o.l);
+        opt.value = o.v;
+        selFocus.appendChild(opt);
+      });
+      selFocus.value = String(simState.focusMm || 1.2);
+      selFocus.addEventListener("change", () => {
+        simState.focusMm = parseFloat(selFocus.value);
+        valFocus.textContent = simState.focusMm + " mm";
+        refreshSimulator();
+      });
+      fFocus.appendChild(topFocus);
+      fFocus.appendChild(selFocus);
+      slidersWrap.appendChild(fFocus);
+
+      const fCu = el("div", "rg-slider-field");
+      const topCu = el("div", "rg-slider-top");
+      topCu.appendChild(el("span", "", "Filtro Cu (+2.5 mm Al)"));
+      const valCu = el("strong", "", (simState.cuMm || 0) + " mm Cu");
+      topCu.appendChild(valCu);
+      const selCu = el("select", "sc-select");
+      [
+        { v: "0", l: "Sin Cu (2.5 mm Al inh.)" },
+        { v: "0.1", l: "+0.1 mm Cu" },
+        { v: "0.2", l: "+0.2 mm Cu" },
+        { v: "0.3", l: "+0.3 mm Cu" }
+      ].forEach((o) => {
+        const opt = el("option", "", o.l);
+        opt.value = o.v;
+        selCu.appendChild(opt);
+      });
+      selCu.value = String(simState.cuMm || 0);
+      selCu.addEventListener("change", () => {
+        simState.cuMm = parseFloat(selCu.value);
+        valCu.textContent = simState.cuMm + " mm Cu";
+        refreshSimulator();
+      });
+      fCu.appendChild(topCu);
+      fCu.appendChild(selCu);
+      slidersWrap.appendChild(fCu);
+
       simCard.appendChild(slidersWrap);
 
       if (global.Rayos3D) {
@@ -1513,7 +1694,11 @@
           renderSetupSvg(setupStage, proj, simState);
           simOut = renderRadiographSvg(radStage, proj, optTech, simState);
         }
-        const { relExposure, ei } = simOut;
+        const relExposure = simOut.relExposure || 1;
+        const dei = typeof simOut.dei === "number" ? simOut.dei : relExposure;
+        const doseUgy = typeof simOut.doseUgy === "number" ? simOut.doseUgy : 3.0 * relExposure;
+        const penumbraMm = typeof simOut.penumbraMm === "number" ? simOut.penumbraMm : 0.12;
+        const saturated = Boolean(simOut.saturated);
 
         eiBar.classList.remove("is-ok", "is-warn", "is-bad");
         const absRot = Math.abs(simState.rotation);
@@ -1521,21 +1706,31 @@
         if (absRot >= 7) {
           eiBar.classList.add("is-bad");
           eiStatus.textContent = "🔴 Imagen no diagnóstica: rotación excesiva (" + simState.rotation + "°)";
-        } else if (relExposure < 0.6) {
+        } else if (saturated) {
           eiBar.classList.add("is-bad");
-          eiStatus.textContent = "🔴 Subexpuesta: aumenta mAs o kVp (ruido cuántico alto)";
-        } else if (relExposure > 1.65) {
+          eiStatus.textContent = "🔴 Saturación 14-bit (> 65 µGy): reduce mAs o kVp";
+        } else if (dei < 0.6) {
           eiBar.classList.add("is-bad");
-          eiStatus.textContent = "🔴 Sobreexpuesta: dosis excesiva / riesgo de saturación";
-        } else if (absRot >= 4 || relExposure < 0.8 || relExposure > 1.3) {
+          eiStatus.textContent = "🔴 Subexpuesta (DEI < 0.60): ruido cuántico visible — sube mAs/kVp";
+        } else if (dei > 1.65) {
+          eiBar.classList.add("is-bad");
+          eiStatus.textContent = "🔴 Sobreexpuesta (DEI > 1.65): dosis innecesaria al paciente";
+        } else if (absRot >= 4 || dei < 0.78 || dei > 1.3) {
           eiBar.classList.add("is-warn");
-          eiStatus.textContent = "🟡 En límite diagnóstico: revisar exposición o alineación";
+          eiStatus.textContent = "🟡 En límite diagnóstico: ajustar exposición (DEI ~1.0) o alineación";
         } else {
           eiBar.classList.add("is-ok");
-          eiStatus.textContent = "🟢 Imagen diagnóstica óptima (contraste y exposición en rango)";
+          eiStatus.textContent = "🟢 Óptima GE XR646 (Tissue Equalization 14-bit · DQE 68%)";
         }
 
-        eiNum.textContent = "EI est.: " + ei + " (Óptimo 250–480)";
+        eiNum.textContent =
+          "GE DEI: " +
+          dei.toFixed(2) +
+          " · " +
+          doseUgy.toFixed(1) +
+          " µGy (obj. 2.5–3.5) · Ug " +
+          penumbraMm.toFixed(2) +
+          " mm";
       }
 
       btnOpt.addEventListener("click", () => {
@@ -1551,6 +1746,10 @@
         const pctBody = Math.round((simState.bodyFactor || 1.0) * 100);
         slBody.inp.value = String(pctBody);
         slBody.valEl.textContent = pctBody + " %";
+        selFocus.value = String(simState.focusMm);
+        valFocus.textContent = simState.focusMm + " mm";
+        selCu.value = String(simState.cuMm);
+        valCu.textContent = simState.cuMm + " mm Cu";
         refreshSimulator();
       });
 

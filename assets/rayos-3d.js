@@ -20,27 +20,41 @@
   let sharedBodyPromise = null;
   let sharedBodyData = null;
 
-  // Coordenadas calibradas sobre skeleton.glb (4.10 u ≈ 170 cm => 1 u ≈ 41.5 cm)
-  // Chasis reales en unidades 3D: 35×43 cm = 0.84×1.02 | 24×30 cm = 0.56×0.70 | 18×24 cm = 0.44×0.56
+  // GE Optima XR646 (OTS + Wallstand Digital 5136848-2, FPD a-Si/CsI:Tl 41×41 cm, 200 µm, DQE 0.68)
+  // Escala skeleton.glb: 4.10 u ≈ 170 cm => 1 u ≈ 41.5 cm | FPD 41×41 cm = 0.98 × 0.98 u
+  const FPD_SIZE_U = 0.98;
+  const XR646_DQE = 0.68;
+  const XR646_TARGET_UGY = 3.0; // Objetivo AEC 2.5–3.5 µGy (GE DEI ~1.0)
+  const XR646_SAT_UGY = 65.0;   // Rango dinámico lineal hasta ~50–80 µGy (14-bit)
+  const XR646_PITCH_MM = 0.2;   // 200 µm pixel pitch (Nyquist 2.5 lp/mm)
+
   function getRegionPreset(proj) {
     const id = (proj && proj.id) || "";
     const ph = (proj && proj.phantom) || "chest_pa";
 
+    if (ph === "whole_spine_ap" || id === "stitch-spine-ap") {
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 0, elev: 0, pa: false, colW: 0.78, colH: 0.96, detDist: 0.36, oidCm: 14, stitching: true, segments: 3, label: "Columna Total AP (Auto-Paste)" };
+    }
+    if (ph === "whole_spine_lat" || id === "stitch-spine-lat") {
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 90, elev: 0, pa: false, colW: 0.76, colH: 0.96, detDist: 0.48, oidCm: 22, stitching: true, segments: 3, label: "Columna Total Lat (Auto-Paste)" };
+    }
+    if (ph === "long_legs_ap" || id === "stitch-eeii") {
+      return { target: [0, -0.92, -0.08], span: 1.15, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.30, oidCm: 12, stitching: true, segments: 3, label: "Telemetría EEII (Auto-Paste)" };
+    }
     if (id === "cervical-ap") {
-      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, detW: 0.56, detH: 0.70, detDist: 0.28, label: "Columna Cervical AP" };
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, colW: 0.54, colH: 0.68, detDist: 0.28, oidCm: 10, label: "Columna Cervical AP" };
     }
     if (id === "cervical-lat") {
-      return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, detW: 0.56, detH: 0.70, detDist: 0.48, label: "Columna Cervical Lateral" };
+      return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, colW: 0.54, colH: 0.68, detDist: 0.48, oidCm: 20, label: "Columna Cervical Lateral" };
     }
     if (id === "lumbar-ap") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Columna Lumbar AP" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, label: "Columna Lumbar AP" };
     }
     if (id === "lumbar-lat") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Columna Lumbar Lateral" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, label: "Columna Lumbar Lateral" };
     }
     if (id === "codo-ped") {
-      // Hombro derecho abducido -36° + codo flexionado 90° => codo despejado en (-0.94, 0.76, -0.07)
-      return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, detW: 0.44, detH: 0.56, detDist: 0.16, label: "Codo Lateral 90°" };
+      return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, colW: 0.44, colH: 0.56, detDist: 0.16, oidCm: 4, label: "Codo Lateral 90°" };
     }
 
     switch (ph) {
@@ -51,37 +65,38 @@
           azim: 0,
           elev: 0,
           pa: id === "torax-pa",
-          detW: 0.84,
-          detH: 1.02,
+          colW: 0.88,
+          colH: 0.94,
           detDist: 0.36,
+          oidCm: 12,
           label: id === "torax-pa" ? "Tórax PA" : "Tórax AP"
         };
       case "chest_lat":
-        return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Tórax Lateral Izq." };
+        return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, colW: 0.82, colH: 0.94, detDist: 0.48, oidCm: 20, label: "Tórax Lateral Izq." };
       case "abdomen":
-        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Abdomen" };
+        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.36, oidCm: 14, label: "Abdomen" };
       case "spine_ap":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Columna AP" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, label: "Columna AP" };
       case "spine_lat":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.48, label: "Columna Lateral" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, label: "Columna Lateral" };
       case "pelvis":
-        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, detW: 1.02, detH: 0.84, detDist: 0.36, label: "Pelvis AP" };
+        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, colW: 0.96, colH: 0.82, detDist: 0.36, oidCm: 14, label: "Pelvis AP" };
       case "shoulder":
-        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, detW: 0.70, detH: 0.56, detDist: 0.34, label: "Hombro AP" };
+        return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, colW: 0.68, colH: 0.56, detDist: 0.34, oidCm: 10, label: "Hombro AP" };
       case "hand":
-        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, detW: 0.46, detH: 0.58, detDist: 0.16, label: "Mano / Muñeca" };
+        return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, colW: 0.46, colH: 0.58, detDist: 0.16, oidCm: 2.5, label: "Mano / Muñeca" };
       case "knee_ap":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, detW: 0.56, detH: 0.70, detDist: 0.22, label: "Rodilla AP" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, colW: 0.56, colH: 0.70, detDist: 0.22, oidCm: 7, label: "Rodilla AP" };
       case "knee_lat":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, detW: 0.56, detH: 0.70, detDist: 0.16, label: "Rodilla Lateral" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, colW: 0.56, colH: 0.70, detDist: 0.16, oidCm: 6, label: "Rodilla Lateral" };
       case "ankle":
-        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, detW: 0.54, detH: 0.66, detDist: 0.20, label: "Tobillo Mortaja (15° RI)" };
+        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, colW: 0.52, colH: 0.66, detDist: 0.20, oidCm: 5, label: "Tobillo Mortaja (15° RI)" };
       case "foot":
-        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, detW: 0.54, detH: 0.66, detDist: 0.16, label: "Pie Dorsoplantar" };
+        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, colW: 0.52, colH: 0.66, detDist: 0.16, oidCm: 3, label: "Pie Dorsoplantar" };
       case "skull":
-        return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, detW: 0.58, detH: 0.70, detDist: 0.28, label: "Cráneo / CPN Waters" };
+        return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, colW: 0.58, colH: 0.70, detDist: 0.28, oidCm: 10, label: "Cráneo / CPN Waters" };
       default:
-        return { target: [0, 1.04, -0.02], span: 0.62, azim: 0, elev: 0, pa: false, detW: 0.84, detH: 1.02, detDist: 0.36, label: "Región" };
+        return { target: [0, 1.04, -0.02], span: 0.62, azim: 0, elev: 0, pa: false, colW: 0.88, colH: 0.94, detDist: 0.36, oidCm: 12, label: "Región" };
     }
   }
 
@@ -561,6 +576,50 @@
     const bodyHolder = new THREE.Group();
     setupSkelWrap.add(bodyHolder);
 
+    // GE Long-Length Patient Stand 3D (base en U graduada + barra de apoyo + regla fiducial + 3 segmentos Wallstand)
+    const standGroup = new THREE.Group();
+    standGroup.visible = false;
+    const standMetal = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.6 });
+    const standBarMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.3 });
+    // Base en U en el suelo (y = -2.05)
+    const uBack = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.14), standMetal);
+    uBack.position.set(0, -2.02, -0.44);
+    const uLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.85), standMetal);
+    uLeft.position.set(0.48, -2.02, -0.05);
+    const uRight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.85), standMetal);
+    uRight.position.set(-0.48, -2.02, -0.05);
+    // Postes verticales + manillar superior de agarre
+    const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.15, 10), standMetal);
+    postL.position.set(0.48, -0.46, 0.32);
+    const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.15, 10), standMetal);
+    postR.position.set(-0.48, -0.46, 0.32);
+    const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10), standBarMat);
+    handleBar.rotation.z = Math.PI / 2;
+    handleBar.position.set(0, 1.08, 0.32);
+    // Regla fiducial vertical lateral con marcadores radiopacos
+    const fidRail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.75, 0.02), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    fidRail.position.set(-0.52, -0.2, -0.34);
+    standGroup.add(uBack, uLeft, uRight, postL, postR, handleBar, fidRail);
+    setupScene.add(standGroup);
+
+    // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
+    const stitchSegFrames = [];
+    for (let sIdx = 0; sIdx < 3; sIdx += 1) {
+      const f = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(FPD_SIZE_U, FPD_SIZE_U, 0.02)),
+        new THREE.LineBasicMaterial({ color: sIdx === 1 ? 0x10b981 : 0x38bdf8 })
+      );
+      f.visible = false;
+      rigGroup.add(f);
+      stitchSegFrames.push(f);
+    }
+
+    // Canvas auxiliar para desenfoque geométrico MTF (foco 0.6/1.2 mm + pitch 200 µm)
+    const blurCanvas = document.createElement("canvas");
+    blurCanvas.width = DRR_W;
+    blurCanvas.height = DRR_H;
+    const blurCtx = blurCanvas.getContext("2d");
+
     function positionRigAndCameras(proj, simState, resetOrbit) {
       applyPoseAndIsolation(setupRig, proj, false);
       applyPoseAndIsolation(drrRig, proj, true);
@@ -609,12 +668,12 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D (tubo + haz + detector) adaptando holgura a la contextura corporal
+      // Posicionar rig 3D (OTS + Haz colimado + Wallstand Digital 41×41 cm)
       const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
       const sidCm = Math.max(80, Number(simState.sid) || 100);
       const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
-      const detW = preset.detW || 0.7;
-      const detH = preset.detH || 0.85;
+      const colW = preset.colW || 0.8;
+      const colH = preset.colH || 0.9;
       const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
       const tubeDist = Math.max(0.75, (sidCm / 100) * 1.15 - detDist + 0.14);
 
@@ -623,12 +682,26 @@
 
       tubeGroup.position.set(0, 0, tubeDist);
       detGroup.position.set(0, 0, -detDist);
-      detGroup.scale.set(detW, detH, 1);
+      // En GE Optima XR646 el detector FPD del Wallstand es 41×41 cm (0.98×0.98 u);
+      // para extremidades en detector libre colimamos al tamaño de campo
+      const isStitch = Boolean(preset.stitching);
+      const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
+      const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
+      detGroup.scale.set(fpdW, fpdH, 1);
+
+      // Mostrar GE Long-Length Patient Stand + 3 segmentos solapados en modo Auto-Image Paste
+      standGroup.visible = isStitch;
+      stitchSegFrames.forEach((f, idx) => {
+        f.visible = isStitch;
+        if (isStitch) {
+          f.position.set(0, (1 - idx) * (FPD_SIZE_U * 0.78), -detDist + 0.02);
+        }
+      });
 
       const beamStartZ = tubeDist - 0.14;
       const beamEndZ = -detDist + 0.015;
       const totalBeamLen = Math.max(0.2, beamStartZ - beamEndZ);
-      beamMesh.scale.set(detW, detH, totalBeamLen);
+      beamMesh.scale.set(colW, isStitch ? fpdH * 0.95 : colH, totalBeamLen);
       beamMesh.position.set(0, 0, (beamStartZ + beamEndZ) / 2);
 
       // Actualizar línea del rayo central entre colimador y detector
@@ -642,10 +715,10 @@
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
         controls.target.set(tx, ty, tz);
-        const orbitDist = Math.max(1.15, span * 3.35);
+        const orbitDist = Math.max(1.2, span * (isStitch ? 2.85 : 3.35));
         setupCam.position.set(
           tx + tubeDir.x * orbitDist * 0.62 + 0.58 * orbitDist,
-          ty + 0.28 * orbitDist,
+          ty + 0.24 * orbitDist,
           tz + tubeDir.z * orbitDist * 0.72 + 0.22 * orbitDist
         );
         controls.update();
@@ -653,59 +726,82 @@
     }
 
     function renderDrrFrame(proj, optTech, simState) {
-      const optKvp = Math.max(35, Number(optTech.kvp) || 70);
-      const optMas = Math.max(0.5, Number(optTech.mas) || 10);
-      const optSid = Math.max(60, Number(proj.sid) || 100);
+      const preset = getRegionPreset(proj);
+      const optKvp = Math.max(40, Math.min(150, Number(optTech.kvp) || 75));
+      const optMas = Math.max(0.25, Math.min(630, Number(optTech.mas) || 10));
+      const optSid = Math.max(80, Number(proj.sid) || 100);
 
-      const kvp = Math.max(35, Number(simState.kvp) || optKvp);
-      const mas = Math.max(0.2, Number(simState.mas) || optMas);
-      const sid = Math.max(60, Number(simState.sid) || optSid);
+      const kvp = Math.max(40, Math.min(150, Number(simState.kvp) || optKvp));
+      const mas = Math.max(0.25, Math.min(630, Number(simState.mas) || optMas));
+      const sid = Math.max(80, Number(simState.sid) || optSid);
+      const focusMm = Number(simState.focusMm) === 0.6 ? 0.6 : 1.2;
+      const cuMm = Math.max(0, Math.min(0.3, Number(simState.cuMm) || 0));
       const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState.bodyFactor) || 1.0));
       const bodyRef = Math.max(0.72, Math.min(1.4, Number(simState.bodyRef) || 1.0));
 
+      // 1. Física de exposición GE Optima XR646 (JEDI HF + FPD a-Si/CsI:Tl DQE 0.68)
       const kvpRatio = kvp / optKvp;
       const masRatio = mas / optMas;
       const sidRatio = optSid / sid;
-      // Atenuación adicional de tejido blando según diferencia gradual de contextura corporal
+      // Filtración adicional Cu (endurece el haz y reduce dosis incidente en detector)
+      const cuAtten = Math.exp(-cuMm * 1.9 * (70 / kvp));
+      // Atenuación adicional de tejido blando según contextura corporal gradual
       const softAtten = Math.exp(-1.65 * (bodyFactor - bodyRef) * (optKvp / kvp));
-      const relExposure = Math.pow(kvpRatio, 4) * masRatio * Math.pow(sidRatio, 2) * softAtten;
-      const ei = Math.round(350 * relExposure);
+
+      const relExposure = Math.pow(kvpRatio, 4) * masRatio * Math.pow(sidRatio, 2) * softAtten * cuAtten;
+      const doseUgy = XR646_TARGET_UGY * relExposure; // Objetivo 2.5–3.5 µGy => 3.0 µGy en técnica óptima
+      const dei = doseUgy / XR646_TARGET_UGY;         // GE DEI ~1.0 objetivo
+      const saturated = doseUgy >= XR646_SAT_UGY;     // Rango lineal 14-bit hasta ~50–80 µGy
+
+      // 2. MTF / Penumbra geométrica real: Ug = foco * OID / (SID - OID) + pitch 0.2 mm (200 µm)
+      const oidCm = (preset.oidCm || 10) * (0.75 + 0.25 * bodyFactor);
+      const penumbraMm = focusMm * (oidCm / Math.max(20, sid - oidCm));
+      const totalBlurMm = Math.sqrt(penumbraMm * penumbraMm + XR646_PITCH_MM * XR646_PITCH_MM);
 
       if (!modelLoaded) {
-        // Estado de carga limpio mientras llega skeleton.glb
         drrOutCtx.fillStyle = "#050811";
         drrOutCtx.fillRect(0, 0, DRR_W, DRR_H);
         drrOutCtx.fillStyle = "#94a3b8";
         drrOutCtx.font = "600 13px system-ui, sans-serif";
         drrOutCtx.textAlign = "center";
-        drrOutCtx.fillText("Cargando fantoma 3D anatómico...", DRR_W / 2, DRR_H / 2);
+        drrOutCtx.fillText("Cargando fantoma 3D GE Optima XR646...", DRR_W / 2, DRR_H / 2);
         drrOutCtx.textAlign = "left";
-        return { relExposure, ei };
+        return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, focusMm, cuMm, saturated };
       }
 
-      // Render WebGL de densidad ósea acumulada
+      // 3. Render WebGL de atenuación ósea acumulada
       xrayMaterial.uniforms.uBoneWeight.value = 0.26;
       drrRenderer.render(drrScene, drrCam);
 
       const gl = drrRenderer.getContext();
       gl.readPixels(0, 0, DRR_W, DRR_H, gl.RGBA, gl.UNSIGNED_BYTE, pixelBuf);
 
-      // Post-proceso Beer-Lambert + contraste por kVp + dispersión Compton por espesor + ruido cuántico
-      const muBone = 2.65 * Math.pow(optKvp / kvp, 1.35);
-      const scatterVeil = Math.max(0, (bodyFactor - 0.95) * 18);
-      const photonFactor = Math.max(0.12, relExposure);
-      const noiseAmp = Math.min(44, 7.2 / Math.sqrt(photonFactor));
+      // 4. Física Beer-Lambert + DQE 0.68 (ruido cuántico ~ sqrt(1 / (doseUgy * DQE)))
+      //    + Rango dinámico lineal 14-bit hasta ~65 µGy + LUT Tissue Equalization WW/WL
+      const beamHardening = 1 - cuMm * 0.35; // Cu endurece el haz => reduce contraste óseo levemente
+      const muBone = 2.65 * Math.pow(optKvp / kvp, 1.35) * beamHardening;
+      const scatterVeil = Math.max(0, (bodyFactor - 0.95) * 16);
+
+      // Con DQE 0.68 (~45% menos mAs que CR), el ruido a DEI=1.0 es muy bajo y crece con 1/sqrt(mAs*DQE)
+      const effectivePhotons = Math.max(0.08, (doseUgy / XR646_TARGET_UGY) * (XR646_DQE / 0.68));
+      const noiseAmp = Math.min(46, 5.4 / Math.sqrt(effectivePhotons));
       const dst = outImgData.data;
 
       let seed =
         (Math.round(kvp * 10) * 73856093) ^
-        (Math.round(mas * 10) * 19349663) ^
+        (Math.round(mas * 100) * 19349663) ^
         (Math.round(sid) * 83492791);
 
-      // readPixels viene invertido verticalmente (y=0 abajo)
+      // Ecualización automática de ventana (GE Tissue Equalization) en 14-bit lineal:
+      // Mantiene imagen legible en gran latitud, pero muestra ruido en subexposición y saturación > 65 µGy
+      const lutPivot = Math.max(0.45, Math.min(8.5, XR646_TARGET_UGY * 0.36 * Math.pow(Math.max(0.35, dei), 0.55)));
+
       for (let y = 0; y < DRR_H; y += 1) {
         const srcRow = (DRR_H - 1 - y) * DRR_W * 4;
         const dstRow = y * DRR_W * 4;
+        // En Stitching, modulación leve por segmento (mAs modulada + ecualización 14-bit)
+        const segMod = preset.stitching ? (y < DRR_H * 0.33 ? 0.94 : y > DRR_H * 0.66 ? 1.06 : 1.0) : 1.0;
+
         for (let x = 0; x < DRR_W; x += 1) {
           const si = srcRow + x * 4;
           const di = dstRow + x * 4;
@@ -714,16 +810,17 @@
           const dSoft = dBone > 0.01 ? 0.22 * bodyFactor : 0.0;
 
           const atten = Math.exp(-(muBone * dBone + 0.55 * dSoft));
-          const transmitted = relExposure * atten;
+          // Señal lineal del detector en µGy, recortada en el techo de saturación (65 µGy)
+          const rawSignalUgy = Math.min(XR646_SAT_UGY, doseUgy * segMod * atten);
 
-          // Negativo radiográfico digital con curva S suave + velo Compton en pacientes robustos
-          const norm = 1 - transmitted / (transmitted + 0.36);
+          // LUT 14-bit WW/WL estilo Tissue Equalization (negativo radiográfico)
+          const satClip = rawSignalUgy >= XR646_SAT_UGY * 0.98 ? 0.0 : 1 - rawSignalUgy / (rawSignalUgy + lutPivot);
 
           seed = (seed * 1664525 + 1013904223) | 0;
           const rand = (seed >>> 16) / 32768 - 1;
           const localNoise = rand * noiseAmp * (0.35 + 0.65 * (1 - atten));
 
-          let gray = Math.round(norm * (246 - scatterVeil) + scatterVeil * 0.55 + localNoise);
+          let gray = Math.round(satClip * (246 - scatterVeil) + scatterVeil * 0.5 + localNoise);
           if (gray < 4) gray = 4;
           if (gray > 250) gray = 250;
 
@@ -734,36 +831,94 @@
         }
       }
 
-      drrOutCtx.putImageData(outImgData, 0, 0);
+      // 5. Aplicar desenfoque geométrico proporcional a penumbra + pitch 200 µm si supera umbral
+      const blurPx = Math.max(0, Math.min(2.6, (totalBlurMm - 0.22) * 3.8));
+      if (blurPx > 0.12) {
+        blurCtx.putImageData(outImgData, 0, 0);
+        drrOutCtx.save();
+        drrOutCtx.filter = `blur(${blurPx.toFixed(2)}px)`;
+        drrOutCtx.drawImage(blurCanvas, 0, 0);
+        drrOutCtx.restore();
+      } else {
+        drrOutCtx.putImageData(outImgData, 0, 0);
+      }
 
       // Viñeta de colimación
       const vig = drrOutCtx.createRadialGradient(DRR_W / 2, DRR_H / 2, DRR_H * 0.36, DRR_W / 2, DRR_H / 2, DRR_W * 0.62);
       vig.addColorStop(0, "rgba(0,0,0,0)");
-      vig.addColorStop(1, "rgba(0,0,0,0.44)");
+      vig.addColorStop(1, "rgba(0,0,0,0.42)");
       drrOutCtx.fillStyle = vig;
       drrOutCtx.fillRect(0, 0, DRR_W, DRR_H);
+
+      // Overlays específicos de Long-Length Imaging (Auto-Image Paste / Stitching)
+      if (preset.stitching) {
+        drrOutCtx.save();
+        drrOutCtx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        drrOutCtx.setLineDash([5, 5]);
+        drrOutCtx.lineWidth = 1;
+        [0.33, 0.67].forEach((frac) => {
+          const ly = Math.round(DRR_H * frac);
+          drrOutCtx.beginPath();
+          drrOutCtx.moveTo(42, ly);
+          drrOutCtx.lineTo(DRR_W - 12, ly);
+          drrOutCtx.stroke();
+        });
+        drrOutCtx.setLineDash([]);
+
+        // Regla fiducial graduada en borde izquierdo (~120 cm)
+        drrOutCtx.strokeStyle = "rgba(250, 204, 21, 0.72)";
+        drrOutCtx.fillStyle = "rgba(250, 204, 21, 0.85)";
+        drrOutCtx.lineWidth = 1.2;
+        drrOutCtx.beginPath();
+        drrOutCtx.moveTo(28, 36);
+        drrOutCtx.lineTo(28, DRR_H - 32);
+        drrOutCtx.stroke();
+        drrOutCtx.font = "600 9px monospace";
+        for (let cm = 0; cm <= 120; cm += 20) {
+          const ty = 36 + (cm / 120) * (DRR_H - 68);
+          drrOutCtx.beginPath();
+          drrOutCtx.moveTo(22, ty);
+          drrOutCtx.lineTo(34, ty);
+          drrOutCtx.stroke();
+          drrOutCtx.fillText(String(cm), 4, ty + 3);
+        }
+
+        // Etiquetas de segmentos 1, 2, 3
+        drrOutCtx.fillStyle = "rgba(56, 189, 248, 0.82)";
+        drrOutCtx.font = "700 9.5px monospace";
+        drrOutCtx.textAlign = "right";
+        drrOutCtx.fillText("SEG 1 (OTS+)", DRR_W - 10, 48);
+        drrOutCtx.fillText("SEG 2 (0°)", DRR_W - 10, Math.round(DRR_H * 0.52));
+        drrOutCtx.fillText("SEG 3 (OTS-)", DRR_W - 10, Math.round(DRR_H * 0.84));
+        drrOutCtx.textAlign = "left";
+        drrOutCtx.restore();
+      }
 
       // Marca de plomo "D"
       drrOutCtx.fillStyle = "#facc15";
       drrOutCtx.font = "bold 16px system-ui, sans-serif";
-      drrOutCtx.fillText("D", 14, 24);
+      drrOutCtx.fillText("D", preset.stitching ? 42 : 14, 24);
 
-      // Datos técnicos estilo PACS + atribución discreta
-      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.72)";
-      drrOutCtx.font = "500 9.5px system-ui, sans-serif";
-      drrOutCtx.fillText("DRR 3D · BodyParts3D (CC BY-SA)", 12, DRR_H - 10);
+      // Datos técnicos estilo consola GE Optima XR646 (DEI, µGy, foco, Cu)
+      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.78)";
+      drrOutCtx.font = "600 9.5px monospace";
+      drrOutCtx.fillText(
+        `XR646 · DEI ${dei.toFixed(2)} · ${doseUgy.toFixed(1)} µGy · F${focusMm}`,
+        12,
+        DRR_H - 10
+      );
 
-      drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.88)";
-      drrOutCtx.font = "600 11px monospace";
+      drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.9)";
+      drrOutCtx.font = "600 10.5px monospace";
       drrOutCtx.textAlign = "right";
       drrOutCtx.fillText(
-        `${kvp} kVp · ${mas} mAs · ${sid} cm · ${Math.round(bodyFactor * 100)}%`,
+        `${kvp} kVp · ${mas} mAs${cuMm > 0 ? " · " + cuMm + "Cu" : ""} · ${sid} cm`,
         DRR_W - 12,
         DRR_H - 10
       );
       drrOutCtx.textAlign = "left";
 
-      return { relExposure, ei };
+      return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, focusMm, cuMm, saturated };
     }
 
     function animate() {
