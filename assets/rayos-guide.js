@@ -404,7 +404,7 @@
       pediatric: false,
       phantom: "spine_ap",
       posture: "Bipedestación (Wallstand)",
-      patientPosition: "De pie con espalda apoyada en Estativo Mural Digital (sala sin mesa) o en camilla con detector portátil; rodillas ligeramente relajadas para reducir lordosis.",
+      patientPosition: "Decúbito supino sobre mesa móvil radiolúcida con detector FPD bajo el tablero (o de pie en Estativo Mural Digital); rodillas ligeramente flexionadas para reducir lordosis.",
       centralRay: "Perpendicular (0°) a nivel de crestas ilíacas (L4) o 3 cm arriba para incluir T12–S1.",
       angle: 0,
       sid: 100,

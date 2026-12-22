@@ -30,13 +30,13 @@
     const ph = (proj && proj.phantom) || "chest_pa";
 
     if (ph === "whole_spine_ap" || id === "stitch-spine-ap") {
-      return { target: [0, 0.78, -0.08], span: 1.02, azim: 0, elev: 0, pa: false, colW: 0.78, colH: 0.96, detDist: 0.36, oidCm: 14, stitching: true, segments: 3, label: "Columna Total AP (Auto-Paste)" };
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 0, elev: 0, pa: false, colW: 0.78, colH: 0.96, detDist: 0.45, oidCm: 14, stitching: true, segments: 3, label: "Columna Total AP (Auto-Paste)" };
     }
     if (ph === "whole_spine_lat" || id === "stitch-spine-lat") {
-      return { target: [0, 0.78, -0.08], span: 1.02, azim: 90, elev: 0, pa: false, colW: 0.76, colH: 0.96, detDist: 0.48, oidCm: 22, stitching: true, segments: 3, label: "Columna Total Lat (Auto-Paste)" };
+      return { target: [0, 0.78, -0.08], span: 1.02, azim: 90, elev: 0, pa: false, colW: 0.76, colH: 0.96, detDist: 0.50, oidCm: 22, stitching: true, segments: 3, label: "Columna Total Lat (Auto-Paste)" };
     }
     if (ph === "long_legs_ap" || id === "stitch-eeii") {
-      return { target: [0, -0.92, -0.08], span: 1.15, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.30, oidCm: 12, stitching: true, segments: 3, label: "Telemetría EEII (Auto-Paste)" };
+      return { target: [0, -0.92, -0.08], span: 1.15, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.45, oidCm: 12, stitching: true, segments: 3, label: "Telemetría EEII (Auto-Paste)" };
     }
     if (id === "cervical-ap") {
       return { target: [0, 1.54, -0.09], span: 0.28, azim: 0, elev: -15, pa: false, colW: 0.54, colH: 0.68, detDist: 0.28, oidCm: 10, label: "Columna Cervical AP" };
@@ -45,10 +45,10 @@
       return { target: [0, 1.54, -0.09], span: 0.28, azim: 90, elev: 0, pa: false, colW: 0.54, colH: 0.68, detDist: 0.48, oidCm: 20, label: "Columna Cervical Lateral" };
     }
     if (id === "lumbar-ap") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, label: "Columna Lumbar AP" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: true, label: "Columna Lumbar AP" };
     }
     if (id === "lumbar-lat") {
-      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, label: "Columna Lumbar Lateral" };
+      return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: true, tableLateral: "left", label: "Columna Lumbar Lateral" };
     }
     if (id === "codo-ped") {
       return { target: [-0.94, 0.76, -0.04], span: 0.28, azim: -90, elev: 0, pa: false, colW: 0.44, colH: 0.56, detDist: 0.16, oidCm: 4, label: "Codo Lateral 90°" };
@@ -66,30 +66,31 @@
           colH: 0.94,
           detDist: 0.36,
           oidCm: 12,
+          table: id === "torax-ap" || id === "torax-ped",
           label: id === "torax-pa" ? "Tórax PA" : "Tórax AP"
         };
       case "chest_lat":
         return { target: [0, 1.06, -0.02], span: 0.62, azim: 90, elev: 0, pa: false, colW: 0.82, colH: 0.94, detDist: 0.48, oidCm: 20, label: "Tórax Lateral Izq." };
       case "abdomen":
-        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.36, oidCm: 14, label: "Abdomen" };
+        return { target: [0, 0.48, -0.04], span: 0.68, azim: 0, elev: 0, pa: false, colW: 0.86, colH: 0.96, detDist: 0.36, oidCm: 14, table: id === "abdomen-decubito", label: id === "abdomen-decubito" ? "Abdomen Decúbito" : "Abdomen de Pie" };
       case "spine_ap":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, label: "Columna AP" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 0, elev: 0, pa: false, colW: 0.74, colH: 0.94, detDist: 0.36, oidCm: 14, table: true, label: "Columna AP" };
       case "spine_lat":
-        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, label: "Columna Lateral" };
+        return { target: [0, 0.44, -0.08], span: 0.44, azim: 90, elev: 0, pa: false, colW: 0.72, colH: 0.94, detDist: 0.48, oidCm: 22, table: true, tableLateral: "left", label: "Columna Lateral" };
       case "pelvis":
-        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, colW: 0.96, colH: 0.82, detDist: 0.36, oidCm: 14, label: "Pelvis AP" };
+        return { target: [0, 0.08, -0.07], span: 0.48, azim: 0, elev: 0, pa: false, colW: 0.96, colH: 0.82, detDist: 0.36, oidCm: 14, table: true, label: "Pelvis AP" };
       case "shoulder":
         return { target: [-0.36, 1.22, -0.07], span: 0.36, azim: 0, elev: 0, pa: false, colW: 0.68, colH: 0.56, detDist: 0.34, oidCm: 10, label: "Hombro AP" };
       case "hand":
         return { target: [-0.66, -0.1, 0.03], span: 0.28, azim: 0, elev: 0, pa: true, colW: 0.46, colH: 0.58, detDist: 0.16, oidCm: 2.5, label: "Mano / Muñeca" };
       case "knee_ap":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, colW: 0.56, colH: 0.70, detDist: 0.22, oidCm: 7, label: "Rodilla AP" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: 0, elev: 0, pa: false, colW: 0.56, colH: 0.70, detDist: 0.22, oidCm: 7, table: true, label: "Rodilla AP" };
       case "knee_lat":
-        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, colW: 0.56, colH: 0.70, detDist: 0.16, oidCm: 6, label: "Rodilla Lateral" };
+        return { target: [-0.21, -1.03, -0.08], span: 0.32, azim: -90, elev: -5, pa: false, colW: 0.56, colH: 0.70, detDist: 0.20, oidCm: 6, table: true, tableLateral: "right", label: "Rodilla Lateral" };
       case "ankle":
-        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, colW: 0.52, colH: 0.66, detDist: 0.20, oidCm: 5, label: "Tobillo Mortaja (15° RI)" };
+        return { target: [-0.19, -1.88, -0.1], span: 0.26, azim: -15, elev: 0, pa: false, colW: 0.52, colH: 0.66, detDist: 0.20, oidCm: 5, table: true, label: "Tobillo Mortaja (15° RI)" };
       case "foot":
-        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, colW: 0.52, colH: 0.66, detDist: 0.16, oidCm: 3, label: "Pie Dorsoplantar" };
+        return { target: [-0.23, -1.96, 0.04], span: 0.28, azim: 0, elev: 62, pa: false, colW: 0.52, colH: 0.66, detDist: 0.18, oidCm: 3, table: true, label: "Pie Dorsoplantar" };
       case "skull":
         return { target: [0, 1.84, -0.02], span: 0.3, azim: 0, elev: -28, pa: true, colW: 0.58, colH: 0.70, detDist: 0.28, oidCm: 10, label: "Cráneo / CPN Waters" };
       default:
@@ -473,11 +474,15 @@
     gridHelper.position.y = -2.06;
     setupScene.add(gridHelper);
 
+    // Grupo transformador de sala (erecto en Wallstand o decúbito horizontal en Mesa Móvil)
+    const roomTransformGroup = new THREE.Group();
+    setupScene.add(roomTransformGroup);
+
     // Grupo del esqueleto en vista 3D (pivoteado en la región activa para rotar limpio)
     const setupPivot = new THREE.Group();
     const setupSkelWrap = new THREE.Group();
     setupPivot.add(setupSkelWrap);
-    setupScene.add(setupPivot);
+    roomTransformGroup.add(setupPivot);
 
     // Rig visual del Tubo RX + Haz colimado + Detector/Bucky
     const rigGroup = new THREE.Group();
@@ -529,7 +534,7 @@
     detGroup.add(detMesh);
     detGroup.add(detFrame);
     rigGroup.add(detGroup);
-    setupScene.add(rigGroup);
+    roomTransformGroup.add(rigGroup);
 
     // ================= PANEL DERECHO: RADIOGRAFÍA DRR EN WEBGL =================
     clearNode(radHost);
@@ -605,31 +610,177 @@
     // Contorno corporal antropomórfico soldado a los mismos pivotes articulares de setupRig
     let phantomShell = null;
 
-    // GE Long-Length Patient Stand 3D (base en U graduada + barra de apoyo + regla fiducial + 3 segmentos Wallstand)
+    // ================= ADITAMENTO REAL GE LONG-LENGTH (COLUMNA TOTAL / EEII) =================
+    // Basado en equipo real de sala: panel radiolúcido blanco con marco de aluminio,
+    // esquinas superiores redondeadas gris oscuro, 3 LEDs rojos de alineación,
+    // base en U gris oscura graduada con pedales de freno, manillar lateral derecho y barra lateral izq.
     const standGroup = new THREE.Group();
     standGroup.visible = false;
-    const standMetal = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.6 });
-    const standBarMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.3 });
-    // Base en U en el suelo (y = -2.05)
-    const uBack = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.14), standMetal);
-    uBack.position.set(0, -2.02, -0.44);
-    const uLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.85), standMetal);
-    uLeft.position.set(0.48, -2.02, -0.05);
-    const uRight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.85), standMetal);
-    uRight.position.set(-0.48, -2.02, -0.05);
-    // Postes verticales + manillar superior de agarre
-    const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.15, 10), standMetal);
-    postL.position.set(0.48, -0.46, 0.32);
-    const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.15, 10), standMetal);
-    postR.position.set(-0.48, -0.46, 0.32);
-    const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10), standBarMat);
-    handleBar.rotation.z = Math.PI / 2;
-    handleBar.position.set(0, 1.08, 0.32);
-    // Regla fiducial vertical lateral con marcadores radiopacos
-    const fidRail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.75, 0.02), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
-    fidRail.position.set(-0.52, -0.2, -0.34);
-    standGroup.add(uBack, uLeft, uRight, postL, postR, handleBar, fidRail);
+    const standPanelMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.42,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    const standAlumMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.32, metalness: 0.58 });
+    const standDarkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.22 });
+    const standRulerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.15 });
+    const standLedMat = new THREE.MeshStandardMaterial({
+      color: 0xff3b3b,
+      emissive: 0xff1e1e,
+      emissiveIntensity: 2.2,
+      roughness: 0.2
+    });
+    const standLedHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xff2a2a,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+    const standPedalRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+
+    // Panel vertical radiolúcido (z = -0.36, desde y = -1.86 hasta y = +1.82)
+    const standPanelZ = -0.36;
+    const panelMesh = new THREE.Mesh(new THREE.BoxGeometry(1.10, 3.68, 0.032), standPanelMat);
+    panelMesh.position.set(0, -0.02, standPanelZ);
+    standGroup.add(panelMesh);
+
+    // Rieles laterales de aluminio cepillado + barra superior
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.54, 0.085), standAlumMat);
+    railL.position.set(-0.58, -0.10, standPanelZ);
+    const railR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.54, 0.085), standAlumMat);
+    railR.position.set(0.58, -0.10, standPanelZ);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.085, 0.09), standAlumMat);
+    topBar.position.set(0, 1.85, standPanelZ);
+    standGroup.add(railL, railR, topBar);
+
+    // Esquinas superiores redondeadas gris oscuro (característico del stand GE)
+    const cornerGeo = new THREE.TorusGeometry(0.14, 0.048, 10, 14, Math.PI / 2);
+    const cornerR = new THREE.Mesh(cornerGeo, standDarkMat);
+    cornerR.position.set(0.44, 1.71, standPanelZ);
+    const cornerL = new THREE.Mesh(cornerGeo, standDarkMat);
+    cornerL.rotation.z = Math.PI / 2;
+    cornerL.position.set(-0.44, 1.71, standPanelZ);
+    standGroup.add(cornerL, cornerR);
+
+    // 3 LEDs rojos de alineación en la parte superior central del panel
+    [-0.14, 0, 0.14].forEach((lx) => {
+      const led = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 14), standLedMat);
+      led.rotation.x = Math.PI / 2;
+      led.position.set(lx, 1.54, standPanelZ + 0.02);
+      const halo = new THREE.Mesh(new THREE.CircleGeometry(0.068, 16), standLedHaloMat);
+      halo.position.set(lx, 1.54, standPanelZ + 0.028);
+      standGroup.add(led, halo);
+    });
+
+    // Base en U esculpida gris oscura apoyada en el suelo (y = -2.05)
+    const uRear = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.22, 0.22), standDarkMat);
+    uRear.position.set(0, -1.94, standPanelZ - 0.02);
+    const uArmL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.94), standDarkMat);
+    uArmL.position.set(-0.56, -1.965, standPanelZ + 0.44);
+    const uArmR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.94), standDarkMat);
+    uArmR.position.set(0.56, -1.965, standPanelZ + 0.44);
+    // Puntas biseladas de la base en U
+    const uTipL = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.15, 12), standDarkMat);
+    uTipL.position.set(-0.56, -1.975, standPanelZ + 0.90);
+    const uTipR = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.15, 12), standDarkMat);
+    uTipR.position.set(0.56, -1.975, standPanelZ + 0.90);
+    // Reglas graduadas sobre ambos brazos de la U
+    const rulerL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.72), standRulerMat);
+    rulerL.position.set(-0.56, -1.876, standPanelZ + 0.46);
+    const rulerR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.72), standRulerMat);
+    rulerR.position.set(0.56, -1.876, standPanelZ + 0.46);
+    // Pedales traseros de freno en ambos costados
+    const brakeL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.14), standDarkMat);
+    brakeL.position.set(-0.73, -1.97, standPanelZ - 0.10);
+    const brakeTabL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.06), standPedalRedMat);
+    brakeTabL.position.set(-0.73, -1.92, standPanelZ - 0.12);
+    const brakeR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.14), standDarkMat);
+    brakeR.position.set(0.73, -1.97, standPanelZ - 0.10);
+    const brakeTabR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.06), standPedalRedMat);
+    brakeTabR.position.set(0.73, -1.92, standPanelZ - 0.12);
+    standGroup.add(uRear, uArmL, uArmR, uTipL, uTipR, rulerL, rulerR, brakeL, brakeTabL, brakeR, brakeTabR);
+
+    // Manillar lateral derecho regulable (abrazadera + barra de agarre + palanca de bloqueo)
+    const gripClamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.09), standDarkMat);
+    gripClamp.position.set(0.64, 0.92, standPanelZ + 0.02);
+    const gripBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 10), standAlumMat);
+    gripBar.position.set(0.69, 1.10, standPanelZ + 0.12);
+    gripBar.rotation.x = 0.22;
+    const gripLever = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.22, 8), standDarkMat);
+    gripLever.position.set(0.69, 0.72, standPanelZ + 0.09);
+    gripLever.rotation.z = -0.55;
+    standGroup.add(gripClamp, gripBar, gripLever);
+
+    // Barra de apoyo / regla lateral izquierda inferior
+    const sideMountL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.06), standDarkMat);
+    sideMountL.position.set(-0.64, -1.46, standPanelZ + 0.02);
+    const sideArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.48, 10), standRulerMat);
+    sideArmL.rotation.x = Math.PI / 2;
+    sideArmL.position.set(-0.66, -1.32, standPanelZ + 0.24);
+    standGroup.add(sideMountL, sideArmL);
+
     setupScene.add(standGroup);
+
+    // ================= MESA MÓVIL RADIOLÚCIDA (PROYECCIONES RECOSTADO) =================
+    // Basada en mesa real de sala: tablero plano blanco radiolúcido con marco perimetral de aluminio,
+    // estructura metálica blanca en H con travesaño inferior central y 4 ruedas giratorias con freno.
+    // Superficie superior exacta en y = 0 local; base de ruedas en y = -1.80 local.
+    const tableGroup = new THREE.Group();
+    tableGroup.visible = false;
+    const tblTopMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.36, metalness: 0.04 });
+    const tblTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.1 });
+    const tblAlumMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.62 });
+    const tblFrameMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.18 });
+    const tblWheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8, metalness: 0.08 });
+    const tblCasterMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.45 });
+
+    const tblW = 1.66;
+    const tblL = 4.65;
+    // Tablero radiolúcido plano (superficie en y = 0)
+    const tblSlab = new THREE.Mesh(new THREE.BoxGeometry(tblW - 0.04, 0.055, tblL - 0.04), tblTopMat);
+    tblSlab.position.set(0, -0.028, 0);
+    // Borde oscuro superior + riel perimetral de aluminio cepillado
+    const tblEdge = new THREE.Mesh(new THREE.BoxGeometry(tblW, 0.022, tblL), tblTrimMat);
+    tblEdge.position.set(0, -0.015, 0);
+    const tblRailL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, tblL + 0.02), tblAlumMat);
+    tblRailL.position.set(-tblW / 2 - 0.01, -0.042, 0);
+    const tblRailR = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, tblL + 0.02), tblAlumMat);
+    tblRailR.position.set(tblW / 2 + 0.01, -0.042, 0);
+    const tblRailHead = new THREE.Mesh(new THREE.BoxGeometry(tblW + 0.04, 0.05, 0.035), tblAlumMat);
+    tblRailHead.position.set(0, -0.042, -tblL / 2 - 0.01);
+    const tblRailFoot = new THREE.Mesh(new THREE.BoxGeometry(tblW + 0.04, 0.05, 0.035), tblAlumMat);
+    tblRailFoot.position.set(0, -0.042, tblL / 2 + 0.01);
+    tableGroup.add(tblSlab, tblEdge, tblRailL, tblRailR, tblRailHead, tblRailFoot);
+
+    // Estructura metálica blanca en H (2 columnas + travesaño longitudinal central + 2 pies transversales)
+    const legZ = 1.68;
+    [-legZ, legZ].forEach((lz) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.48, 0.13), tblFrameMat);
+      col.position.set(0, -0.80, lz);
+      const footBar = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.10, 0.11), tblFrameMat);
+      footBar.position.set(0, -1.50, lz);
+      tableGroup.add(col, footBar);
+
+      // 2 ruedas giratorias con horquilla y palanca de freno en cada extremo
+      [-0.66, 0.66].forEach((wx) => {
+        const fork = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.09), tblCasterMat);
+        fork.position.set(wx, -1.61, lz);
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.065, 16), tblWheelMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, -1.685, lz);
+        const brakePedal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 0.11), standDarkMat);
+        brakePedal.position.set(wx, -1.58, lz + (lz > 0 ? 0.08 : -0.08));
+        tableGroup.add(fork, wheel, brakePedal);
+      });
+    });
+    const centerBeam = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.10, legZ * 2), tblFrameMat);
+    centerBeam.position.set(0, -1.36, 0);
+    tableGroup.add(centerBeam);
+
+    setupScene.add(tableGroup);
 
     // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
     const stitchSegFrames = [];
@@ -669,7 +820,6 @@
       const rotRad = ((Number(simState.rotation) || 0) * Math.PI) / 180;
       setupPivot.rotation.set(0, rotRad, 0);
       drrPivot.rotation.set(0, rotRad, 0);
-      setupPivot.updateMatrixWorld(true);
 
       // Dirección del haz: azimut + angulación cráneo-caudal en vivo (+ cefálico / - caudal)
       const azimDeg = preset.azim;
@@ -701,7 +851,7 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D (OTS + Haz colimado + Wallstand Digital 41×41 cm)
+      // Posicionar rig 3D (OTS + Haz colimado + Wallstand Digital 41×41 cm o FPD en Mesa Móvil)
       const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
       const sidCm = Math.max(80, Number(simState.sid) || 100);
       const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
@@ -715,15 +865,60 @@
 
       tubeGroup.position.set(0, 0, tubeDist);
       detGroup.position.set(0, 0, -detDist);
-      // En GE Optima XR646 el detector FPD del Wallstand es 41×41 cm (0.98×0.98 u);
-      // para extremidades en detector libre colimamos al tamaño de campo
       const isStitch = Boolean(preset.stitching);
+      const isTable = Boolean(preset.table) && !isStitch;
       const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
       const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
       detGroup.scale.set(fpdW, fpdH, 1);
 
-      // Mostrar GE Long-Length Patient Stand + 3 segmentos solapados en modo Auto-Image Paste
+      // Orientación de sala: bipedestación (Wallstand / GE Long-Length Stand) vs decúbito (Mesa Móvil)
+      if (isTable) {
+        const basis = new THREE.Matrix4();
+        if (preset.tableLateral === "left") {
+          // Decúbito lateral izquierdo: +X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> -X
+          basis.makeBasis(
+            new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(-1, 0, 0)
+          );
+        } else if (preset.tableLateral === "right") {
+          // Decúbito lateral derecho: -X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> +X
+          basis.makeBasis(
+            new THREE.Vector3(0, -1, 0),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(1, 0, 0)
+          );
+        } else {
+          // Decúbito supino: +X -> +X, +Y (cabeza) -> -Z, +Z (anterior/tubo) -> +Y (arriba)
+          basis.makeBasis(
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(0, 1, 0)
+          );
+        }
+        roomTransformGroup.quaternion.setFromRotationMatrix(basis);
+        roomTransformGroup.position.set(0, 0, 0);
+        roomTransformGroup.updateMatrixWorld(true);
+
+        const wTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
+        const tableTopY = wTarget.y - detDist + 0.075;
+        tableGroup.visible = true;
+        tableGroup.position.set(0, tableTopY, 0);
+        gridHelper.position.y = tableTopY - 1.81;
+      } else {
+        roomTransformGroup.quaternion.identity();
+        roomTransformGroup.position.set(0, 0, 0);
+        roomTransformGroup.updateMatrixWorld(true);
+        tableGroup.visible = false;
+        gridHelper.position.y = -2.06;
+      }
+
+      // Mostrar aditamento GE Long-Length Patient Stand + 3 segmentos solapados en modo Auto-Image Paste
       standGroup.visible = isStitch;
+      if (isStitch) {
+        standGroup.rotation.set(0, azRad, 0);
+        standGroup.position.set(0, 0, 0);
+      }
       stitchSegFrames.forEach((f, idx) => {
         f.visible = isStitch;
         if (isStitch) {
@@ -743,17 +938,27 @@
       rayPos.setXYZ(1, 0, 0, beamEndZ);
       rayPos.needsUpdate = true;
 
-      // Encuadrar cámara orbital solo al cambiar de proyección
+      // Encuadrar cámara orbital en coordenadas de mundo al cambiar de proyección
       const presetKey = (proj.id || "") + "|" + preset.label;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
-        controls.target.set(tx, ty, tz);
-        const orbitDist = Math.max(1.2, span * (isStitch ? 2.85 : 3.35));
-        setupCam.position.set(
-          tx + tubeDir.x * orbitDist * 0.62 + 0.58 * orbitDist,
-          ty + 0.24 * orbitDist,
-          tz + tubeDir.z * orbitDist * 0.72 + 0.22 * orbitDist
-        );
+        const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
+        const worldTubeDir = tubeDir.clone().applyQuaternion(roomTransformGroup.quaternion).normalize();
+        controls.target.copy(worldTarget);
+        const orbitDist = Math.max(1.2, span * (isStitch ? 2.85 : isTable ? 3.8 : 3.35));
+        if (isTable) {
+          setupCam.position.set(
+            worldTarget.x + orbitDist * 0.78,
+            worldTarget.y + orbitDist * 0.52,
+            worldTarget.z + orbitDist * 0.62
+          );
+        } else {
+          setupCam.position.set(
+            worldTarget.x + worldTubeDir.x * orbitDist * 0.62 + 0.58 * orbitDist,
+            worldTarget.y + 0.24 * orbitDist,
+            worldTarget.z + worldTubeDir.z * orbitDist * 0.72 + 0.22 * orbitDist
+          );
+        }
         controls.update();
       }
     }
