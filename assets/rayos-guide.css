@@ -128,6 +128,211 @@
   flex-wrap: wrap;
 }
 
+/* Selector de vista superior (Notas de Sala / Simulador 3D) */
+.rg-view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #070c18;
+  border: 1px solid #1e293b;
+  flex-shrink: 0;
+}
+
+.rg-view-tab {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rg-view-tab:hover {
+  color: #f8fafc;
+}
+
+.rg-view-tab.is-active {
+  background: #1e293b;
+  color: #facc15;
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+/* ==================== TABLERO DE NOTAS Y TARJETAS EDITABLES ==================== */
+.rg-notes-shell {
+  padding: 18px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.rg-notes-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rg-notes-search {
+  width: 340px;
+  max-width: 100%;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid #1e293b;
+  background: #0f172a;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 13.5px;
+}
+
+.rg-notes-search:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.rg-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.rg-note-card {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-top: 4px solid #facc15;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rg-note-card:focus-within {
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.rg-note-card.accent-yellow { border-top-color: #facc15; }
+.rg-note-card.accent-blue { border-top-color: #38bdf8; }
+.rg-note-card.accent-green { border-top-color: #10b981; }
+.rg-note-card.accent-red { border-top-color: #ef4444; }
+
+.rg-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rg-note-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rg-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.72;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.rg-color-dot:hover { transform: scale(1.15); opacity: 1; }
+.rg-color-dot.is-active { opacity: 1; border-color: #ffffff; }
+.rg-color-dot.dot-yellow { background: #facc15; }
+.rg-color-dot.dot-blue { background: #38bdf8; }
+.rg-color-dot.dot-green { background: #10b981; }
+.rg-color-dot.dot-red { background: #ef4444; }
+
+.rg-note-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rg-note-icon-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rg-note-icon-btn:hover {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+.rg-note-icon-btn.is-pinned {
+  color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.rg-note-title {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 2px 0;
+}
+
+.rg-note-title:focus {
+  outline: none;
+  border-bottom: 1px solid #334155;
+}
+
+.rg-note-body {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  background: #070c18;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.48;
+  padding: 8px 10px;
+}
+
+.rg-note-body:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.rg-note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.rg-notes-empty {
+  padding: 40px 20px;
+  text-align: center;
+  border: 1px dashed #334155;
+  border-radius: 12px;
+  color: #94a3b8;
+}
+
 /* ==================== MENÚ HAMBURGUESA DESLIZABLE (IZQUIERDA) ==================== */
 .rg-drawer-overlay {
   position: fixed;

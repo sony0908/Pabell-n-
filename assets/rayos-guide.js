@@ -1252,7 +1252,49 @@
 
   function mount(container) {
     const { el, clearNode } = global.ORClient;
+    const NOTES_STORAGE_KEY = "hlf_rayos_notes_v1";
+    const DEFAULT_NOTES = [
+      {
+        id: "note-turno",
+        title: "Notas del turno",
+        body: "Anota aquí pendientes de sala, calibraciones, insumos o avisos para el siguiente turno.",
+        color: "yellow",
+        pinned: true,
+        updatedAt: Date.now()
+      },
+      {
+        id: "note-xr646",
+        title: "Recordatorios GE Optima XR646",
+        body: "• Wallstand 41×41 cm · Objetivo DEI ~1.0 (2.5–3.5 µGy)\n• Stitching: 180 cm DFI, rejilla 13:1, foco 1.2 mm\n• Extremidades sin rejilla: foco 0.6 mm",
+        color: "blue",
+        pinned: false,
+        updatedAt: Date.now()
+      }
+    ];
+
+    function loadNotes() {
+      try {
+        const raw = global.localStorage.getItem(NOTES_STORAGE_KEY);
+        if (!raw) return deepClone(DEFAULT_NOTES);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : deepClone(DEFAULT_NOTES);
+      } catch (_e) {
+        return deepClone(DEFAULT_NOTES);
+      }
+    }
+
+    function saveNotes(list) {
+      try {
+        global.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(list));
+      } catch (_e) {
+        // Ignorar si storage está lleno
+      }
+    }
+
     let catalog = loadCatalog();
+    let notes = loadNotes();
+    let notesSearch = "";
+    let activeTab = "notes"; // "notes" (inicio) | "simulator"
     let activeRegion = "Todas";
     let searchTerm = "";
     let selectedId = catalog[0] ? catalog[0].id : null;
@@ -1311,22 +1353,32 @@
     btnHamburger.title = "Abrir menú de proyecciones por región";
     btnHamburger.addEventListener("click", () => setDrawerOpen(!drawer.classList.contains("is-open")));
 
+    const viewTabs = el("div", "rg-view-tabs");
+    const tabNotesBtn = el("button", "rg-view-tab is-active", "📝 Notas de Sala");
+    tabNotesBtn.type = "button";
+    const tabSimBtn = el("button", "rg-view-tab", "🩻 Simulador 3D");
+    tabSimBtn.type = "button";
+    viewTabs.appendChild(tabNotesBtn);
+    viewTabs.appendChild(tabSimBtn);
+
     const activeTitleBox = el("div", "rg-active-title");
-    const activeTitleH1 = el("h1", "", "Guía de Rayos · GE Optima XR646");
+    const activeTitleH1 = el("h1", "", "Notas y Tarjetas de Sala");
     const activeTitleSub = el(
       "p",
       "",
-      "JEDI HF 65 kW · OTS + Wallstand Digital 41×41 cm (DQE ~68%, 14-bit)"
+      "Guardado local en este equipo · Sin envío a servidores"
     );
     activeTitleBox.appendChild(activeTitleH1);
     activeTitleBox.appendChild(activeTitleSub);
 
     cmdLeft.appendChild(btnHamburger);
+    cmdLeft.appendChild(viewTabs);
     cmdLeft.appendChild(activeTitleBox);
 
     const cmdRight = el("div", "rg-cmd-right");
     const habBar = el("div", "rg-habitus-bar");
 
+    // Barra de herramientas para pestaña Simulador
     const toolbar = el("div", "rg-toolbar");
     const btnEditTop = el("button", "btn btn-secondary btn-sm", "✏️ Editar");
     btnEditTop.type = "button";
@@ -1352,13 +1404,31 @@
     toolbar.appendChild(fileInput);
     toolbar.appendChild(btnResetAll);
 
+    // Barra de herramientas para pestaña Notas
+    const notesToolbar = el("div", "rg-toolbar");
+    const btnAddNoteTop = el("button", "btn btn-primary btn-sm", "➕ Nueva tarjeta");
+    btnAddNoteTop.type = "button";
+    const btnExportNotes = el("button", "btn btn-secondary btn-sm", "⬇️ Notas JSON");
+    btnExportNotes.type = "button";
+    const btnImportNotes = el("button", "btn btn-secondary btn-sm", "⬆️ Notas JSON");
+    btnImportNotes.type = "button";
+    const notesFileInput = el("input", "hidden");
+    notesFileInput.type = "file";
+    notesFileInput.accept = ".json,application/json";
+
+    notesToolbar.appendChild(btnAddNoteTop);
+    notesToolbar.appendChild(btnExportNotes);
+    notesToolbar.appendChild(btnImportNotes);
+    notesToolbar.appendChild(notesFileInput);
+
+    cmdRight.appendChild(notesToolbar);
     cmdRight.appendChild(habBar);
     cmdRight.appendChild(toolbar);
     cmdbar.appendChild(cmdLeft);
     cmdbar.appendChild(cmdRight);
     wrap.appendChild(cmdbar);
 
-    // Contenedor principal full-width (Simulador 3D + DRR -> Consola -> Guía clínica)
+    // Contenedor principal full-width (Notas de Sala o Simulador 3D + DRR)
     const detailPanel = el("div", "rg-workspace");
     wrap.appendChild(detailPanel);
 
@@ -1470,7 +1540,7 @@
             selectedId = p.id;
             syncSimToOptimum(p);
             renderList();
-            renderDetail();
+            setActiveTab("simulator");
             setDrawerOpen(false);
           });
           grp.appendChild(btn);
@@ -2110,14 +2180,265 @@
       global.ORClient.showToast("Catálogo base restaurado.");
     });
 
-    // Render inicial
+    function formatNoteTime(ts) {
+      if (!ts) return "Sin fecha";
+      try {
+        const d = new Date(ts);
+        return d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) +
+          " · " +
+          d.toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit" });
+      } catch (_e) {
+        return "";
+      }
+    }
+
+    function addNewNote() {
+      const n = {
+        id: "note-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        title: "Nueva nota",
+        body: "",
+        color: "yellow",
+        pinned: false,
+        updatedAt: Date.now()
+      };
+      notes.unshift(n);
+      saveNotes(notes);
+      renderNotesBoard(n.id);
+    }
+
+    function renderNotesBoard(focusNoteId) {
+      if (engine3d) {
+        engine3d.destroy();
+        engine3d = null;
+      }
+      clearNode(detailPanel);
+
+      activeTitleH1.textContent = "Notas y Tarjetas de Sala";
+      activeTitleSub.textContent =
+        notes.length + " tarjeta" + (notes.length === 1 ? "" : "s") +
+        " · Guardado automático local en este PC (sin nube)";
+
+      const shell = el("div", "rg-notes-shell");
+
+      const bar = el("div", "rg-notes-bar");
+      const nSearch = el("input", "rg-notes-search");
+      nSearch.type = "search";
+      nSearch.placeholder = "Buscar en tarjetas y notas de sala...";
+      nSearch.value = notesSearch;
+      nSearch.addEventListener("input", () => {
+        notesSearch = nSearch.value;
+        renderNotesCards();
+      });
+
+      const quickBtns = el("div", "rg-toolbar");
+      const btnAddInline = el("button", "btn btn-primary btn-sm", "➕ Agregar tarjeta");
+      btnAddInline.type = "button";
+      btnAddInline.addEventListener("click", addNewNote);
+      const btnGoSim = el("button", "btn btn-secondary btn-sm", "🩻 Ir al Simulador 3D");
+      btnGoSim.type = "button";
+      btnGoSim.addEventListener("click", () => setActiveTab("simulator"));
+      quickBtns.appendChild(btnAddInline);
+      quickBtns.appendChild(btnGoSim);
+
+      bar.appendChild(nSearch);
+      bar.appendChild(quickBtns);
+      shell.appendChild(bar);
+
+      const grid = el("div", "rg-notes-grid");
+      shell.appendChild(grid);
+      detailPanel.appendChild(shell);
+
+      function renderNotesCards() {
+        clearNode(grid);
+        const q = notesSearch.trim().toLowerCase();
+        const filtered = notes
+          .filter((n) => {
+            if (!q) return true;
+            return ((n.title || "") + " " + (n.body || "")).toLowerCase().indexOf(q) !== -1;
+          })
+          .slice()
+          .sort((a, b) => {
+            if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+            return (b.updatedAt || 0) - (a.updatedAt || 0);
+          });
+
+        if (filtered.length === 0) {
+          grid.appendChild(
+            el(
+              "div",
+              "rg-notes-empty",
+              q
+                ? "No hay notas que coincidan con la búsqueda."
+                : "No hay tarjetas todavía. Pulsa «➕ Nueva tarjeta» para crear la primera."
+            )
+          );
+          return;
+        }
+
+        const COLORS = ["yellow", "blue", "green", "red"];
+        filtered.forEach((note) => {
+          const card = el("article", "rg-note-card accent-" + (note.color || "yellow"));
+
+          const head = el("div", "rg-note-head");
+          const colorRow = el("div", "rg-note-colors");
+          COLORS.forEach((c) => {
+            const dot = el(
+              "button",
+              "rg-color-dot dot-" + c + ((note.color || "yellow") === c ? " is-active" : "")
+            );
+            dot.type = "button";
+            dot.title = "Color de tarjeta";
+            dot.addEventListener("click", () => {
+              note.color = c;
+              note.updatedAt = Date.now();
+              saveNotes(notes);
+              renderNotesCards();
+            });
+            colorRow.appendChild(dot);
+          });
+
+          const actions = el("div", "rg-note-actions");
+          const btnPin = el("button", "rg-note-icon-btn" + (note.pinned ? " is-pinned" : ""), "📌");
+          btnPin.type = "button";
+          btnPin.title = note.pinned ? "Quitar fijado" : "Fijar arriba";
+          btnPin.addEventListener("click", () => {
+            note.pinned = !note.pinned;
+            saveNotes(notes);
+            renderNotesCards();
+          });
+
+          const btnDel = el("button", "rg-note-icon-btn", "🗑️");
+          btnDel.type = "button";
+          btnDel.title = "Eliminar tarjeta";
+          btnDel.addEventListener("click", () => {
+            if (!global.confirm("¿Eliminar la tarjeta «" + (note.title || "Sin título") + "»?")) return;
+            notes = notes.filter((x) => x.id !== note.id);
+            saveNotes(notes);
+            activeTitleSub.textContent =
+              notes.length + " tarjeta" + (notes.length === 1 ? "" : "s") +
+              " · Guardado automático local en este PC (sin nube)";
+            renderNotesCards();
+          });
+
+          actions.appendChild(btnPin);
+          actions.appendChild(btnDel);
+          head.appendChild(colorRow);
+          head.appendChild(actions);
+
+          const titleIn = el("input", "rg-note-title");
+          titleIn.type = "text";
+          titleIn.placeholder = "Título de la nota...";
+          titleIn.value = note.title || "";
+
+          const bodyIn = el("textarea", "rg-note-body");
+          bodyIn.placeholder = "Escribe indicaciones, pendientes, claves de sala o recordatorios...";
+          bodyIn.value = note.body || "";
+
+          const foot = el("div", "rg-note-foot");
+          const timeLbl = el("span", "", "Editado: " + formatNoteTime(note.updatedAt));
+          const savedLbl = el("span", "", "Guardado local");
+          foot.appendChild(timeLbl);
+          foot.appendChild(savedLbl);
+
+          const onEdit = () => {
+            note.title = titleIn.value;
+            note.body = bodyIn.value;
+            note.updatedAt = Date.now();
+            saveNotes(notes);
+            timeLbl.textContent = "Editado: " + formatNoteTime(note.updatedAt);
+          };
+          titleIn.addEventListener("input", onEdit);
+          bodyIn.addEventListener("input", onEdit);
+
+          card.appendChild(head);
+          card.appendChild(titleIn);
+          card.appendChild(bodyIn);
+          card.appendChild(foot);
+          grid.appendChild(card);
+
+          if (focusNoteId && note.id === focusNoteId) {
+            global.setTimeout(() => {
+              titleIn.focus();
+              titleIn.select();
+            }, 20);
+          }
+        });
+      }
+
+      renderNotesCards();
+    }
+
+    function setActiveTab(tab) {
+      activeTab = tab === "simulator" ? "simulator" : "notes";
+      const isNotes = activeTab === "notes";
+      tabNotesBtn.classList.toggle("is-active", isNotes);
+      tabSimBtn.classList.toggle("is-active", !isNotes);
+      notesToolbar.classList.toggle("hidden", !isNotes);
+      habBar.classList.toggle("hidden", isNotes);
+      toolbar.classList.toggle("hidden", isNotes);
+
+      if (isNotes) {
+        renderNotesBoard();
+      } else {
+        renderDetail();
+      }
+    }
+
+    tabNotesBtn.addEventListener("click", () => setActiveTab("notes"));
+    tabSimBtn.addEventListener("click", () => setActiveTab("simulator"));
+    btnAddNoteTop.addEventListener("click", addNewNote);
+
+    btnExportNotes.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "notas-rayos-hlf.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      global.ORClient.showToast("Notas de sala exportadas en JSON.");
+    });
+
+    btnImportNotes.addEventListener("click", () => notesFileInput.click());
+    notesFileInput.addEventListener("change", () => {
+      const file = notesFileInput.files && notesFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          if (!Array.isArray(parsed)) throw new Error("Formato inválido");
+          notes = parsed.map((n, idx) => ({
+            id: n.id || "note-imp-" + Date.now() + "-" + idx,
+            title: String(n.title || "Sin título"),
+            body: String(n.body || ""),
+            color: ["yellow", "blue", "green", "red"].includes(n.color) ? n.color : "yellow",
+            pinned: Boolean(n.pinned),
+            updatedAt: Number(n.updatedAt) || Date.now()
+          }));
+          saveNotes(notes);
+          setActiveTab("notes");
+          global.ORClient.showToast("Notas importadas (" + notes.length + " tarjetas).");
+        } catch (_err) {
+          global.ORClient.showToast("El archivo JSON de notas no es válido.");
+        } finally {
+          notesFileInput.value = "";
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Render inicial: abrir primero en Notas de Sala (el Simulador 3D se carga al seleccionarlo)
     syncSimToOptimum(getSelectedProj());
     renderPills();
     renderList();
-    renderDetail();
+    setActiveTab("notes");
 
     return {
       destroy() {
+        document.removeEventListener("keydown", onEscDrawer);
         if (engine3d) {
           engine3d.destroy();
           engine3d = null;

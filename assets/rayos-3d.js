@@ -11,8 +11,9 @@
   "use strict";
 
   const MODEL_URL = "/assets/models/skeleton.glb";
-  const DRR_W = 440;
-  const DRR_H = 330;
+  const DRR_W = 880;
+  const DRR_H = 660;
+  const DRR_SCALE = DRR_W / 440;
 
   let sharedModelPromise = null;
   let sharedModelScene = null;
@@ -457,8 +458,8 @@
     const controls = new OrbitControls(setupCam, setupCanvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 0.35;
-    controls.maxDistance = 6.5;
+    controls.minDistance = 0.45;
+    controls.maxDistance = 12.0;
 
     // Iluminación clínica limpia
     setupScene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
@@ -938,25 +939,29 @@
       rayPos.setXYZ(1, 0, 0, beamEndZ);
       rayPos.needsUpdate = true;
 
-      // Encuadrar cámara orbital en coordenadas de mundo al cambiar de proyección
+      // Encuadrar cámara orbital en plano general amplio al cambiar de proyección
       const presetKey = (proj.id || "") + "|" + preset.label;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
         const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
         const worldTubeDir = tubeDir.clone().applyQuaternion(roomTransformGroup.quaternion).normalize();
         controls.target.copy(worldTarget);
-        const orbitDist = Math.max(1.2, span * (isStitch ? 2.85 : isTable ? 3.8 : 3.35));
+        const orbitDist = isStitch
+          ? Math.max(4.5, span * 4.2)
+          : isTable
+            ? Math.max(4.6, span * 6.0)
+            : Math.max(3.9, span * 5.2);
         if (isTable) {
           setupCam.position.set(
-            worldTarget.x + orbitDist * 0.78,
-            worldTarget.y + orbitDist * 0.52,
-            worldTarget.z + orbitDist * 0.62
+            worldTarget.x + orbitDist * 0.80,
+            worldTarget.y + orbitDist * 0.56,
+            worldTarget.z + orbitDist * 0.64
           );
         } else {
           setupCam.position.set(
-            worldTarget.x + worldTubeDir.x * orbitDist * 0.62 + 0.58 * orbitDist,
-            worldTarget.y + 0.24 * orbitDist,
-            worldTarget.z + worldTubeDir.z * orbitDist * 0.72 + 0.22 * orbitDist
+            worldTarget.x + worldTubeDir.x * orbitDist * 0.68 + 0.56 * orbitDist,
+            worldTarget.y + 0.20 * orbitDist,
+            worldTarget.z + worldTubeDir.z * orbitDist * 0.72 + 0.24 * orbitDist
           );
         }
         controls.update();
@@ -1070,8 +1075,8 @@
       }
 
       // 5. Aplicar desenfoque geométrico proporcional a penumbra + pitch 200 µm si supera umbral
-      const blurPx = Math.max(0, Math.min(2.6, (totalBlurMm - 0.22) * 3.8));
-      if (blurPx > 0.12) {
+      const blurPx = Math.max(0, Math.min(2.4, (totalBlurMm - 0.22) * 3.2)) * DRR_SCALE * 0.65;
+      if (blurPx > 0.16) {
         blurCtx.putImageData(outImgData, 0, 0);
         drrOutCtx.save();
         drrOutCtx.filter = `blur(${blurPx.toFixed(2)}px)`;
@@ -1092,67 +1097,70 @@
       if (preset.stitching) {
         drrOutCtx.save();
         drrOutCtx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-        drrOutCtx.setLineDash([5, 5]);
-        drrOutCtx.lineWidth = 1;
+        drrOutCtx.setLineDash([5 * DRR_SCALE, 5 * DRR_SCALE]);
+        drrOutCtx.lineWidth = DRR_SCALE;
         [0.33, 0.67].forEach((frac) => {
           const ly = Math.round(DRR_H * frac);
           drrOutCtx.beginPath();
-          drrOutCtx.moveTo(42, ly);
-          drrOutCtx.lineTo(DRR_W - 12, ly);
+          drrOutCtx.moveTo(42 * DRR_SCALE, ly);
+          drrOutCtx.lineTo(DRR_W - 12 * DRR_SCALE, ly);
           drrOutCtx.stroke();
         });
         drrOutCtx.setLineDash([]);
 
         // Regla fiducial graduada en borde izquierdo (~120 cm)
-        drrOutCtx.strokeStyle = "rgba(250, 204, 21, 0.72)";
-        drrOutCtx.fillStyle = "rgba(250, 204, 21, 0.85)";
-        drrOutCtx.lineWidth = 1.2;
+        drrOutCtx.strokeStyle = "rgba(250, 204, 21, 0.78)";
+        drrOutCtx.fillStyle = "rgba(250, 204, 21, 0.9)";
+        drrOutCtx.lineWidth = 1.2 * DRR_SCALE;
+        const rTop = 36 * DRR_SCALE;
+        const rBot = DRR_H - 32 * DRR_SCALE;
+        const rX = 28 * DRR_SCALE;
         drrOutCtx.beginPath();
-        drrOutCtx.moveTo(28, 36);
-        drrOutCtx.lineTo(28, DRR_H - 32);
+        drrOutCtx.moveTo(rX, rTop);
+        drrOutCtx.lineTo(rX, rBot);
         drrOutCtx.stroke();
-        drrOutCtx.font = "600 9px monospace";
+        drrOutCtx.font = `600 ${Math.round(9 * DRR_SCALE)}px monospace`;
         for (let cm = 0; cm <= 120; cm += 20) {
-          const ty = 36 + (cm / 120) * (DRR_H - 68);
+          const ty = rTop + (cm / 120) * (rBot - rTop);
           drrOutCtx.beginPath();
-          drrOutCtx.moveTo(22, ty);
-          drrOutCtx.lineTo(34, ty);
+          drrOutCtx.moveTo(22 * DRR_SCALE, ty);
+          drrOutCtx.lineTo(34 * DRR_SCALE, ty);
           drrOutCtx.stroke();
-          drrOutCtx.fillText(String(cm), 4, ty + 3);
+          drrOutCtx.fillText(String(cm), 4 * DRR_SCALE, ty + 3 * DRR_SCALE);
         }
 
         // Etiquetas de segmentos 1, 2, 3
-        drrOutCtx.fillStyle = "rgba(56, 189, 248, 0.82)";
-        drrOutCtx.font = "700 9.5px monospace";
+        drrOutCtx.fillStyle = "rgba(56, 189, 248, 0.85)";
+        drrOutCtx.font = `700 ${Math.round(9.5 * DRR_SCALE)}px monospace`;
         drrOutCtx.textAlign = "right";
-        drrOutCtx.fillText("SEG 1 (OTS+)", DRR_W - 10, 48);
-        drrOutCtx.fillText("SEG 2 (0°)", DRR_W - 10, Math.round(DRR_H * 0.52));
-        drrOutCtx.fillText("SEG 3 (OTS-)", DRR_W - 10, Math.round(DRR_H * 0.84));
+        drrOutCtx.fillText("SEG 1 (OTS+)", DRR_W - 10 * DRR_SCALE, 48 * DRR_SCALE);
+        drrOutCtx.fillText("SEG 2 (0°)", DRR_W - 10 * DRR_SCALE, Math.round(DRR_H * 0.52));
+        drrOutCtx.fillText("SEG 3 (OTS-)", DRR_W - 10 * DRR_SCALE, Math.round(DRR_H * 0.84));
         drrOutCtx.textAlign = "left";
         drrOutCtx.restore();
       }
 
       // Marca de plomo "D"
       drrOutCtx.fillStyle = "#facc15";
-      drrOutCtx.font = "bold 16px system-ui, sans-serif";
-      drrOutCtx.fillText("D", preset.stitching ? 42 : 14, 24);
+      drrOutCtx.font = `bold ${Math.round(16 * DRR_SCALE)}px system-ui, sans-serif`;
+      drrOutCtx.fillText("D", (preset.stitching ? 42 : 14) * DRR_SCALE, 24 * DRR_SCALE);
 
       // Datos técnicos estilo consola GE Optima XR646 (DEI, µGy, foco, Cu)
-      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.78)";
-      drrOutCtx.font = "600 9.5px monospace";
+      drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.82)";
+      drrOutCtx.font = `600 ${Math.round(9.5 * DRR_SCALE)}px monospace`;
       drrOutCtx.fillText(
         `XR646 · DEI ${dei.toFixed(2)} · ${doseUgy.toFixed(1)} µGy · F${focusMm}`,
-        12,
-        DRR_H - 10
+        12 * DRR_SCALE,
+        DRR_H - 10 * DRR_SCALE
       );
 
-      drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.9)";
-      drrOutCtx.font = "600 10.5px monospace";
+      drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.92)";
+      drrOutCtx.font = `600 ${Math.round(10.5 * DRR_SCALE)}px monospace`;
       drrOutCtx.textAlign = "right";
       drrOutCtx.fillText(
         `${kvp} kVp · ${mas} mAs${cuMm > 0 ? " · " + cuMm + "Cu" : ""} · ${sid} cm`,
-        DRR_W - 12,
-        DRR_H - 10
+        DRR_W - 12 * DRR_SCALE,
+        DRR_H - 10 * DRR_SCALE
       );
       drrOutCtx.textAlign = "left";
 
