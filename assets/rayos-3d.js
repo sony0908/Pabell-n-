@@ -11,14 +11,11 @@
   "use strict";
 
   const MODEL_URL = "/assets/models/skeleton.glb";
-  const BODY_URL = "/assets/models/body_contour.glb";
   const DRR_W = 440;
   const DRR_H = 330;
 
   let sharedModelPromise = null;
   let sharedModelScene = null;
-  let sharedBodyPromise = null;
-  let sharedBodyData = null;
 
   // GE Optima XR646 (OTS + Wallstand Digital 5136848-2, FPD a-Si/CsI:Tl 41×41 cm, 200 µm, DQE 0.68)
   // Escala skeleton.glb: 4.10 u ≈ 170 cm => 1 u ≈ 41.5 cm | FPD 41×41 cm = 0.98 × 0.98 u
@@ -123,130 +120,134 @@
     return sharedModelPromise;
   }
 
-  function loadBodyContourOnce() {
-    if (sharedBodyData) return Promise.resolve(sharedBodyData);
-    if (sharedBodyPromise) return sharedBodyPromise;
-
-    const { THREE, GLTFLoader } = global.THREE_LIB;
-    const loader = new GLTFLoader();
-    sharedBodyPromise = new Promise((resolve, reject) => {
-      loader.load(
-        BODY_URL,
-        (gltf) => {
-          const scene = gltf.scene;
-          const bones = {};
-          const restQuats = {};
-          const bodyMat = new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0c4a6e,
-            emissiveIntensity: 0.35,
-            transparent: true,
-            opacity: 0.22,
-            roughness: 0.4,
-            metalness: 0.05,
-            depthWrite: false,
-            side: THREE.FrontSide
-          });
-
-          scene.traverse((obj) => {
-            if (obj.isMesh) {
-              obj.material = bodyMat;
-              obj.renderOrder = 2;
-            }
-            if (obj.isBone && obj.name) {
-              bones[obj.name] = obj;
-              restQuats[obj.name] = obj.quaternion.clone();
-            }
-          });
-
-          // Orientar body_contour.glb hacia +Z (misma dirección que skeleton.glb)
-          scene.rotation.y = -Math.PI / 2;
-          scene.updateMatrixWorld(true);
-
-          sharedBodyData = { scene, bones, restQuats, baseScale: 2.16, bodyMat };
-          resolve(sharedBodyData);
-        },
-        undefined,
-        (err) => {
-          sharedBodyPromise = null;
-          reject(err);
-        }
-      );
+  // Contorno corporal antropomórfico 3D construido directamente sobre las medidas exactas
+  // y los mismos pivotes articulares de skeleton.glb (100% misma altura y articulación perfecta)
+  function attachPhantomBodyShell(THREE, rig) {
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.32,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.38,
+      metalness: 0.04,
+      depthWrite: false,
+      side: THREE.FrontSide
     });
-    return sharedBodyPromise;
+
+    const scalableParts = []; // { mesh, baseX, baseY, baseZ, weightX, weightZ }
+
+    function addLimbSegment(parent, p1, p2, rTop, rBot, weightGirth) {
+      const a = new THREE.Vector3(p1[0], p1[1], p1[2]);
+      const b = new THREE.Vector3(p2[0], p2[1], p2[2]);
+      const dir = b.clone().sub(a);
+      const len = dir.length();
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+
+      const geo = new THREE.CylinderGeometry(rTop, rBot, len, 18, 1, false);
+      const mesh = new THREE.Mesh(geo, shellMat);
+      mesh.renderOrder = 2;
+
+      const wrap = new THREE.Group();
+      wrap.position.copy(mid);
+      wrap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      wrap.add(mesh);
+
+      // Esferas suaves en ambos extremos para continuidad articular
+      const capTop = new THREE.Mesh(new THREE.SphereGeometry(rTop, 14, 12), shellMat);
+      capTop.position.set(0, len / 2, 0);
+      capTop.renderOrder = 2;
+      const capBot = new THREE.Mesh(new THREE.SphereGeometry(rBot, 14, 12), shellMat);
+      capBot.position.set(0, -len / 2, 0);
+      capBot.renderOrder = 2;
+      wrap.add(capTop, capBot);
+
+      parent.add(wrap);
+      scalableParts.push({ mesh: wrap, baseX: 1, baseY: 1, baseZ: 1, weightX: weightGirth, weightZ: weightGirth });
+      return wrap;
+    }
+
+    const { staticGroup } = rig;
+    const { rShoulder, lShoulder, rElbow, rKnee, lHip } = rig.joints;
+
+    // 1. Cabeza y cuello (y: 1.42 a 2.09, envuelve cráneo 1.55..2.05)
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 18), shellMat);
+    headMesh.position.set(0, 1.81, -0.04);
+    headMesh.scale.set(0.22, 0.285, 0.265);
+    headMesh.renderOrder = 2;
+    staticGroup.add(headMesh);
+    scalableParts.push({ mesh: headMesh, baseX: 0.22, baseY: 0.285, baseZ: 0.265, weightX: 0.12, weightZ: 0.12 });
+
+    addLimbSegment(staticGroup, [0, 1.66, -0.10], [0, 1.38, -0.08], 0.12, 0.145, 0.22);
+
+    // 2. Torso anatómico continuo (LatheGeometry suave: pelvis -> abdomen -> tórax -> hombros)
+    const torsoPts = [
+      new THREE.Vector2(0.02, -0.22),
+      new THREE.Vector2(0.32, -0.16),
+      new THREE.Vector2(0.41, 0.08),
+      new THREE.Vector2(0.38, 0.34),
+      new THREE.Vector2(0.36, 0.56),
+      new THREE.Vector2(0.43, 0.88),
+      new THREE.Vector2(0.46, 1.18),
+      new THREE.Vector2(0.42, 1.34),
+      new THREE.Vector2(0.18, 1.42),
+      new THREE.Vector2(0.02, 1.44)
+    ];
+    const torsoGeo = new THREE.LatheGeometry(torsoPts, 28);
+    const torsoMesh = new THREE.Mesh(torsoGeo, shellMat);
+    torsoMesh.position.set(0, 0, -0.045);
+    torsoMesh.scale.set(1.0, 1.0, 0.68);
+    torsoMesh.renderOrder = 2;
+    staticGroup.add(torsoMesh);
+    scalableParts.push({ mesh: torsoMesh, baseX: 1.0, baseY: 1.0, baseZ: 0.68, weightX: 0.42, weightZ: 0.58 });
+
+    // 3. Miembro superior derecho articulado (Hombro -> Codo -> Antebrazo -> Mano)
+    // rShoulder pivote = (-0.44, 1.26, -0.09); codo relativo = (-0.12, -0.70, -0.01)
+    addLimbSegment(rShoulder, [0, 0, 0], [-0.12, -0.70, -0.01], 0.125, 0.095, 0.36);
+    // rElbow pivote = (-0.56, 0.56, -0.10); muñeca relativa = (-0.10, -0.57, 0.12)
+    addLimbSegment(rElbow, [0, 0, 0], [-0.10, -0.57, 0.12], 0.092, 0.068, 0.30);
+    // Mano derecha dentro de rElbow
+    const rHand = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), shellMat);
+    rHand.position.set(-0.10, -0.75, 0.20);
+    rHand.scale.set(0.055, 0.20, 0.11);
+    rHand.renderOrder = 2;
+    rElbow.add(rHand);
+    scalableParts.push({ mesh: rHand, baseX: 0.055, baseY: 0.20, baseZ: 0.11, weightX: 0.16, weightZ: 0.16 });
+
+    // 4. Miembro superior izquierdo articulado (unido a lShoulder en (+0.44, 1.26, -0.09))
+    addLimbSegment(lShoulder, [0, 0, 0], [0.12, -0.70, -0.01], 0.125, 0.095, 0.36);
+    addLimbSegment(lShoulder, [0.12, -0.70, -0.01], [0.22, -1.27, 0.11], 0.092, 0.068, 0.30);
+    const lHand = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), shellMat);
+    lHand.position.set(0.22, -1.45, 0.19);
+    lHand.scale.set(0.055, 0.20, 0.11);
+    lHand.renderOrder = 2;
+    lShoulder.add(lHand);
+    scalableParts.push({ mesh: lHand, baseX: 0.055, baseY: 0.20, baseZ: 0.11, weightX: 0.16, weightZ: 0.16 });
+
+    // 5. Miembro inferior derecho articulado (Muslo en staticGroup + Pantorrilla/Pie en rKnee)
+    addLimbSegment(staticGroup, [-0.22, 0.02, -0.08], [-0.20, -1.03, -0.09], 0.175, 0.125, 0.44);
+    // rKnee pivote = (-0.20, -1.03, -0.09); tobillo relativo = (0.01, -0.89, -0.01)
+    addLimbSegment(rKnee, [0, 0, 0], [0.01, -0.89, -0.01], 0.12, 0.085, 0.34);
+    // Pie derecho dentro de rKnee
+    addLimbSegment(rKnee, [0.01, -0.94, -0.08], [-0.01, -0.96, 0.30], 0.075, 0.065, 0.18);
+
+    // 6. Miembro inferior izquierdo articulado (unido a lHip en (+0.22, -0.02, -0.08))
+    addLimbSegment(lHip, [0, 0, 0], [-0.02, -1.01, -0.01], 0.175, 0.125, 0.44);
+    addLimbSegment(lHip, [-0.02, -1.01, -0.01], [-0.03, -1.90, -0.02], 0.12, 0.085, 0.34);
+    addLimbSegment(lHip, [-0.03, -1.95, -0.09], [-0.01, -1.97, 0.29], 0.075, 0.065, 0.18);
+
+    return { shellMat, scalableParts };
   }
 
-  function applyBodyHabitusAndPose(THREE, bodyHolder, bodyData, proj, simState) {
-    if (!bodyHolder || !bodyData) return;
-    const { scene, bones, restQuats, baseScale } = bodyData;
-    const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
-
-    // Escala gradual de contextura: conserva altura exacta (Y = 2.16) y ensancha/adelgaza X y Z
-    const sx = baseScale * (0.58 + 0.42 * bodyFactor);
-    const sz = baseScale * (0.42 + 0.58 * bodyFactor);
-    bodyHolder.scale.set(sx, baseScale, sz);
-    bodyHolder.position.set(0, -0.06, -0.08);
-
-    // 1. Restaurar todos los huesos del contorno a su pose base
-    Object.keys(restQuats).forEach((k) => {
-      if (bones[k]) bones[k].quaternion.copy(restQuats[k]);
+  function updatePhantomShellHabitus(shell, simState) {
+    if (!shell) return;
+    const bf = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
+    const delta = bf - 1.0;
+    shell.scalableParts.forEach((p) => {
+      const sx = p.baseX * Math.max(0.65, 1 + delta * p.weightX * 1.45);
+      const sz = p.baseZ * Math.max(0.65, 1 + delta * p.weightZ * 1.45);
+      p.mesh.scale.set(sx, p.baseY, sz);
     });
-    scene.updateMatrixWorld(true);
-
-    // Helper: rota un hueso Rigify un ángulo exacto alrededor de un eje en espacio del cuerpo (+X derecha->izq, +Y arriba, +Z frente)
-    const bodyWorldQuat = new THREE.Quaternion();
-    bodyHolder.getWorldQuaternion(bodyWorldQuat);
-
-    const rotBoneBodyAxis = (name, ax, ay, az, deg) => {
-      const bn = bones[name];
-      if (!bn || !bn.parent || !deg) return;
-      bn.parent.updateMatrixWorld(true);
-      const parentWorldQ = new THREE.Quaternion();
-      bn.parent.getWorldQuaternion(parentWorldQ);
-
-      // Eje deseado en mundo (rotado por bodyHolder), luego llevado al espacio local del padre del hueso
-      const axis = new THREE.Vector3(ax, ay, az).normalize().applyQuaternion(bodyWorldQuat);
-      axis.applyQuaternion(parentWorldQ.clone().invert()).normalize();
-
-      const deltaQ = new THREE.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180);
-      bn.quaternion.premultiply(deltaQ);
-      bn.updateMatrixWorld(true);
-    };
-
-    const ph = (proj && proj.phantom) || "chest_pa";
-    const id = (proj && proj.id) || "";
-
-    // El mesh CC0 parte en A-pose (~33° abducido); skeleton.glb tiene los brazos casi verticales (~12°)
-    // => +21° en Z aduce el brazo derecho hacia el torso; -21° en Z aduce el izquierdo
-    if (ph === "chest_lat") {
-      // Elevar ambos brazos 145° hacia adelante/arriba (-X) despejando campos pulmonares
-      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 18);
-      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -18);
-      rotBoneBodyAxis("upper_arm.R", 1, 0, 0, -145);
-      rotBoneBodyAxis("upper_arm.L", 1, 0, 0, -145);
-    } else if (ph === "chest_pa") {
-      // Brazos levemente separados (-16° respecto a vertical => +5° respecto a A-pose)
-      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 5);
-      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -5);
-    } else if (id === "codo-ped") {
-      // Brazo derecho abducido -36° respecto a vertical (~-15° extra desde A-pose) + codo flexionado 90° (-X)
-      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -21);
-      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, -15);
-      rotBoneBodyAxis("forearm.R", 1, 0, 0, -90);
-    } else {
-      // Brazos alineados exactamente a lo largo de los húmeros del esqueleto
-      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 21);
-      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -21);
-    }
-
-    // Piernas sincronizadas con rKnee y lHip del esqueleto
-    if (ph === "knee_lat") {
-      rotBoneBodyAxis("shin.R", 1, 0, 0, 25);
-      rotBoneBodyAxis("thigh.L", 0, 0, 1, 22);
-      rotBoneBodyAxis("thigh.L", 1, 0, 0, 18);
-    } else if (ph === "knee_ap" || ph === "ankle" || ph === "foot") {
-      rotBoneBodyAxis("thigh.L", 0, 0, 1, 12);
-    }
   }
 
   // Clasificación anatómica de las 242 mallas nombradas de BodyParts3D
@@ -331,7 +332,7 @@
       }
     });
 
-    return { root, entries, joints: { rShoulder, lShoulder, rElbow, rKnee, lHip } };
+    return { root, staticGroup, entries, joints: { rShoulder, lShoulder, rElbow, rKnee, lHip } };
   }
 
   function applyPoseAndIsolation(rig, proj, isolateContralateral) {
@@ -601,9 +602,8 @@
       metalness: 0.05
     });
 
-    // Contenedor para el contorno corporal 3D translúcido (contextura gradual)
-    const bodyHolder = new THREE.Group();
-    setupSkelWrap.add(bodyHolder);
+    // Contorno corporal antropomórfico soldado a los mismos pivotes articulares de setupRig
+    let phantomShell = null;
 
     // GE Long-Length Patient Stand 3D (base en U graduada + barra de apoyo + regla fiducial + 3 segmentos Wallstand)
     const standGroup = new THREE.Group();
@@ -652,6 +652,7 @@
     function positionRigAndCameras(proj, simState, resetOrbit) {
       applyPoseAndIsolation(setupRig, proj, false);
       applyPoseAndIsolation(drrRig, proj, true);
+      updatePhantomShellHabitus(phantomShell, simState);
 
       const preset = getRegionPreset(proj);
       const tx = preset.target[0];
@@ -669,9 +670,6 @@
       setupPivot.rotation.set(0, rotRad, 0);
       drrPivot.rotation.set(0, rotRad, 0);
       setupPivot.updateMatrixWorld(true);
-
-      // Sincronizar contorno corporal 3D después de actualizar el pivote
-      applyBodyHabitusAndPose(THREE, bodyHolder, sharedBodyData, proj, simState);
 
       // Dirección del haz: azimut + angulación cráneo-caudal en vivo (+ cefálico / - caudal)
       const azimDeg = preset.azim;
@@ -964,12 +962,13 @@
     }
     animate();
 
-    // Cargar esqueleto 3D + contorno corporal CC0
+    // Cargar esqueleto 3D y construir su contorno corporal articulado 1:1
     loadSkeletonOnce()
       .then((origScene) => {
         if (destroyed) return;
 
         setupRig = buildArticulatedRig(THREE, origScene, bone3DMat);
+        phantomShell = attachPhantomBodyShell(THREE, setupRig);
         setupSkelWrap.add(setupRig.root);
 
         drrRig = buildArticulatedRig(THREE, origScene, xrayMaterial);
@@ -988,18 +987,6 @@
         loadingBadge.textContent = "No se pudo cargar el modelo 3D.";
       });
 
-    loadBodyContourOnce()
-      .then((bodyData) => {
-        if (destroyed) return;
-        bodyHolder.add(bodyData.scene);
-        if (currentProj && currentSim) {
-          applyBodyHabitusAndPose(THREE, bodyHolder, bodyData, currentProj, currentSim);
-        }
-      })
-      .catch(() => {
-        // Silencioso: el esqueleto 3D sigue funcionando si fallara el contorno
-      });
-
     return {
       update(proj, optTech, simState) {
         currentProj = proj;
@@ -1012,6 +999,7 @@
         destroyed = true;
         if (rafId) global.cancelAnimationFrame(rafId);
         if (resizeObs) resizeObs.disconnect();
+        if (phantomShell && phantomShell.shellMat) phantomShell.shellMat.dispose();
         controls.dispose();
         setupRenderer.dispose();
         drrRenderer.dispose();
