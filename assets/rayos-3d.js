@@ -429,12 +429,28 @@
       return null;
     }
     setupRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    setupRenderer.setSize(400, 300, false);
+    setupRenderer.setSize(640, 480, false);
     setupRenderer.setClearColor(0x070c18, 1);
 
     const setupScene = new THREE.Scene();
     const setupCam = new THREE.PerspectiveCamera(36, 4 / 3, 0.05, 30);
     setupCam.position.set(1.1, 1.35, 1.75);
+
+    const syncSetupSize = () => {
+      if (destroyed) return;
+      const rect = setupHost.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width || 640));
+      const h = Math.max(260, Math.round(rect.height || 480));
+      setupRenderer.setSize(w, h, false);
+      setupCam.aspect = w / h;
+      setupCam.updateProjectionMatrix();
+    };
+    let resizeObs = null;
+    if (typeof global.ResizeObserver === "function") {
+      resizeObs = new global.ResizeObserver(syncSetupSize);
+      resizeObs.observe(setupHost);
+    }
+    global.setTimeout(syncSetupSize, 40);
 
     const controls = new OrbitControls(setupCam, setupCanvas);
     controls.enableDamping = true;
@@ -995,6 +1011,7 @@
       destroy() {
         destroyed = true;
         if (rafId) global.cancelAnimationFrame(rafId);
+        if (resizeObs) resizeObs.disconnect();
         controls.dispose();
         setupRenderer.dispose();
         drrRenderer.dispose();

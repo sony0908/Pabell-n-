@@ -1,74 +1,204 @@
 /* ==========================================================================
-   Módulo de Salas de Rayos (/salas cuando room_code inicia con RAYOS)
-   Guía editable de proyecciones radiográficas + Simulador de fantomas SVG
-   100% local · Cero datos de paciente enviados al servidor
+   Módulo de Salas de Rayos — Estación de Trabajo Full-Width (GE Optima XR646)
+   - Aprovecha 100% del ancho de pantalla sin tarjetas encajonadas.
+   - Simulador 3D + DRR como protagonista principal.
+   - Grupos de proyecciones en menú hamburguesa deslizable superior izquierdo.
    ========================================================================== */
 
 .rg-wrap {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  background: #070c18;
+  min-height: calc(100vh - 110px);
 }
 
-.rg-topbar {
+/* ==================== BANDA 1: BARRA DE MANDO SUPERIOR ==================== */
+.rg-cmdbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
 }
 
-.rg-title-block h1 {
+.rg-cmd-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rg-hamburger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid #facc15;
+  background: rgba(250, 204, 21, 0.14);
+  color: #facc15;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.rg-hamburger-btn:hover {
+  background: rgba(250, 204, 21, 0.24);
+}
+
+.rg-active-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rg-active-title h1 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.15rem;
   font-weight: 800;
   color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.rg-title-block p {
-  margin: 4px 0 0;
-  font-size: 0.9rem;
+.rg-active-title p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
   color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.rg-toolbar {
+.rg-cmd-right {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-/* Buscador y filtros por región */
-.rg-filter-card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* Selector rápido de contextura en barra superior */
+.rg-habitus-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #070c18;
+  border: 1px solid #1e293b;
 }
 
-.rg-search-row {
+.rg-habitus-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rg-habitus-btn:hover {
+  color: #f8fafc;
+}
+
+.rg-habitus-btn.is-active {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+.rg-toolbar {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
-.rg-search-input {
-  flex: 1;
-  min-width: 220px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid #334155;
+/* ==================== MENÚ HAMBURGUESA DESLIZABLE (IZQUIERDA) ==================== */
+.rg-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.65);
+  z-index: 1090;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.rg-drawer-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rg-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 340px;
+  max-width: 90vw;
   background: #0f172a;
+  border-right: 1px solid #334155;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.22s ease;
+  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.55);
+}
+
+.rg-drawer.is-open {
+  transform: translateX(0);
+}
+
+.rg-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #1e293b;
+  background: #0b1220;
+}
+
+.rg-drawer-head strong {
+  font-size: 0.95rem;
+  color: #facc15;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.rg-drawer-search {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rg-search-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid #334155;
+  background: #070c18;
   color: #f1f5f9;
   font-family: inherit;
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 
 .rg-search-input:focus {
@@ -78,21 +208,20 @@
 
 .rg-region-pills {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .rg-pill {
-  padding: 6px 12px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid #334155;
-  background: #0f172a;
+  background: #070c18;
   color: #cbd5e1;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .rg-pill:hover {
@@ -106,74 +235,64 @@
   border-color: #facc15;
 }
 
-/* Layout principal: lista de proyecciones + ficha y simulador */
-.rg-layout {
-  display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .rg-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.rg-list-panel {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 14px;
-  padding: 10px;
+.rg-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 24px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 760px;
-  overflow-y: auto;
+  gap: 12px;
 }
 
-.rg-list-count {
-  font-size: 11.5px;
-  font-weight: 700;
+.rg-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rg-group-title {
+  font-size: 11px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #94a3b8;
-  padding: 4px 6px;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  padding: 2px 4px;
 }
 
 .rg-proj-item {
   width: 100%;
   text-align: left;
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 10px 12px;
+  background: #131f35;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 9px 11px;
   color: #e2e8f0;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   font-family: inherit;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .rg-proj-item:hover {
-  border-color: #64748b;
+  border-color: #475569;
+  background: #1a2944;
 }
 
 .rg-proj-item.is-active {
   border-color: #facc15;
-  background: rgba(250, 204, 21, 0.11);
+  background: rgba(250, 204, 21, 0.13);
 }
 
 .rg-proj-name {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   color: #f8fafc;
 }
 
 .rg-proj-meta {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #94a3b8;
   display: flex;
   align-items: center;
@@ -187,200 +306,59 @@
   border-radius: 999px;
   background: rgba(56, 189, 248, 0.18);
   color: #38bdf8;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
 }
 
-/* Panel de detalle */
-.rg-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.rg-card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 14px;
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.rg-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rg-card-head h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #f8fafc;
-}
-
-.rg-card-sub {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  color: #94a3b8;
-}
-
-/* Selector de contextura */
-.rg-habitus-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.rg-habitus-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.rg-habitus-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: #0f172a;
-  color: #cbd5e1;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rg-habitus-btn.is-active {
-  background: #38bdf8;
-  color: #0f172a;
-  border-color: #38bdf8;
-}
-
-/* KPIs de técnica */
-.rg-tech-grid {
+/* ==================== BANDA 2: SIMULADOR 3D + DRR FULL-WIDTH ==================== */
+.rg-sim-hero {
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  gap: 8px;
-}
-
-.rg-kpi {
-  background: #0b1220;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: 1.08fr 1fr;
   gap: 2px;
+  background: #1e293b;
+  border-bottom: 1px solid #1e293b;
 }
 
-.rg-kpi-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #94a3b8;
-  letter-spacing: 0.04em;
-}
-
-.rg-kpi-val {
-  font-size: 1.15rem;
-  font-weight: 900;
-  color: #facc15;
-  font-variant-numeric: tabular-nums;
-}
-
-.rg-kpi-val.is-blue {
-  color: #38bdf8;
-}
-
-.rg-kpi-val.is-white {
-  color: #f1f5f9;
-  font-size: 0.96rem;
-}
-
-/* Posicionamiento detallado */
-.rg-pos-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-.rg-pos-box {
-  background: #0b1220;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-
-.rg-pos-box h3 {
-  margin: 0 0 4px;
-  font-size: 11.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #38bdf8;
-}
-
-.rg-pos-box p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: #e2e8f0;
-}
-
-/* Simulador de fantomas (2 columnas: Geometría + Radiografía simulada) */
-.rg-sim-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
-  gap: 14px;
-  align-items: stretch;
-}
-
-@media (max-width: 760px) {
-  .rg-sim-grid {
+@media (max-width: 960px) {
+  .rg-sim-hero {
     grid-template-columns: 1fr;
   }
 }
 
-.rg-sim-box {
-  background: #0b1220;
-  border: 1px solid #334155;
-  border-radius: 12px;
-  padding: 12px 14px;
+.rg-viewport-pane {
+  position: relative;
+  background: #050811;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  min-height: clamp(360px, 56vh, 620px);
 }
 
-.rg-sim-head {
+.rg-viewport-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 8px 14px;
+  background: #0b1220;
+  border-bottom: 1px solid #1e293b;
   flex-wrap: wrap;
 }
 
 .rg-sim-title {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #facc15;
 }
 
 .rg-svg-stage {
   position: relative;
+  flex: 1;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  min-height: 320px;
   background: #050811;
-  border: 1px solid #1e293b;
-  border-radius: 10px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -392,6 +370,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: contain;
 }
 
 .rg-3d-badge {
@@ -421,52 +400,24 @@
   pointer-events: none;
 }
 
-/* Sliders del simulador */
-.rg-sliders {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+/* ==================== BANDA 3: CONSOLA XR646 (DEI + SLIDERS) ==================== */
+.rg-console-strip {
+  background: #0b1220;
+  border-bottom: 1px solid #1e293b;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.rg-slider-field {
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rg-slider-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: #cbd5e1;
-}
-
-.rg-slider-top strong {
-  color: #facc15;
-  font-variant-numeric: tabular-nums;
-}
-
-.rg-slider-field input[type="range"] {
-  width: 100%;
-  accent-color: #facc15;
-  cursor: pointer;
-}
-
-/* Indicador de calidad diagnóstica del simulador */
 .rg-ei-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 9px 14px;
+  border-radius: 8px;
   border: 1px solid #334155;
   background: #0f172a;
   font-size: 13px;
@@ -498,11 +449,142 @@
   color: #cbd5e1;
 }
 
-/* Criterios de calidad diagnóstica */
-.rg-criteria-grid {
+.rg-sliders {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.rg-slider-field {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rg-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.rg-slider-top strong {
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-slider-field input[type="range"] {
+  width: 100%;
+  accent-color: #facc15;
+  cursor: pointer;
+}
+
+/* ==================== BANDA 4: GUÍA CLÍNICA EN COLUMNAS LIMPIAS ==================== */
+.rg-clinical-strip {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 0;
+  background: #0f172a;
+}
+
+@media (max-width: 1050px) {
+  .rg-clinical-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rg-clinical-col {
+  padding: 16px 18px;
+  border-right: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rg-clinical-col:last-child {
+  border-right: none;
+}
+
+@media (max-width: 1050px) {
+  .rg-clinical-col {
+    border-right: none;
+    border-bottom: 1px solid #1e293b;
+  }
+}
+
+.rg-col-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #38bdf8;
+}
+
+.rg-tech-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rg-tech-chip {
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #070c18;
+  border: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rg-tech-chip span {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.rg-tech-chip strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-tech-chip strong.is-blue {
+  color: #38bdf8;
+}
+
+.rg-tech-chip strong.is-white {
+  color: #f1f5f9;
+  font-size: 12.5px;
+}
+
+.rg-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.rg-kv-item {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.rg-kv-item strong {
+  color: #94a3b8;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: block;
 }
 
 .rg-criteria-list {
@@ -515,11 +597,9 @@
 }
 
 .rg-criteria-list li {
-  background: #0b1220;
-  border: 1px solid #334155;
+  padding: 6px 10px;
   border-left: 3px solid #10b981;
-  border-radius: 8px;
-  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.5);
   font-size: 13px;
   color: #e2e8f0;
   line-height: 1.4;
@@ -531,14 +611,14 @@
 
 .rg-notes-box {
   background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 13px;
+  border-left: 3px solid #38bdf8;
+  padding: 9px 12px;
+  font-size: 12.5px;
   color: #bae6fd;
+  line-height: 1.45;
 }
 
-/* Modal de edición de proyección */
+/* ==================== MODAL DE EDICIÓN DE PROYECCIÓN ==================== */
 .rg-modal-backdrop {
   position: fixed;
   inset: 0;

@@ -1263,62 +1263,107 @@
     clearNode(container);
     const wrap = el("div", "rg-wrap");
 
-    // Encabezado superior
-    const topbar = el("div", "rg-topbar");
-    const titleBlock = el("div", "rg-title-block");
-    titleBlock.appendChild(el("h1", "", "Guía de Rayos · GE Optima XR646"));
-    titleBlock.appendChild(
-      el(
-        "p",
-        "",
-        "JEDI HF 65 kW (40–150 kVp) · OTS + Wallstand Digital 41×41 cm (FPD a-Si/CsI:Tl, 200 µm, DQE ~68%, 14-bit) · Auto-Image Paste."
-      )
+    // ==================== MENÚ HAMBURGUESA DESLIZABLE (IZQUIERDA) ====================
+    const drawerOverlay = el("div", "rg-drawer-overlay");
+    const drawer = el("aside", "rg-drawer");
+    drawer.setAttribute("aria-label", "Grupos de proyecciones radiográficas");
+
+    const drawerHead = el("div", "rg-drawer-head");
+    drawerHead.appendChild(el("strong", "", "☰ Proyecciones · XR646"));
+    const btnCloseDrawer = el("button", "btn btn-ghost btn-sm", "✕");
+    btnCloseDrawer.type = "button";
+    drawerHead.appendChild(btnCloseDrawer);
+    drawer.appendChild(drawerHead);
+
+    const drawerSearch = el("div", "rg-drawer-search");
+    const searchInput = el("input", "rg-search-input");
+    searchInput.type = "search";
+    searchInput.placeholder = "Buscar proyección (Tórax, Stitching, EEII, Mano...)";
+    searchInput.autocomplete = "off";
+    drawerSearch.appendChild(searchInput);
+
+    const pillsRow = el("div", "rg-region-pills");
+    drawerSearch.appendChild(pillsRow);
+    drawer.appendChild(drawerSearch);
+
+    const listPanel = el("div", "rg-drawer-list");
+    drawer.appendChild(listPanel);
+
+    const setDrawerOpen = (open) => {
+      drawer.classList.toggle("is-open", open);
+      drawerOverlay.classList.toggle("is-open", open);
+      if (open) searchInput.focus();
+    };
+
+    btnCloseDrawer.addEventListener("click", () => setDrawerOpen(false));
+    drawerOverlay.addEventListener("click", () => setDrawerOpen(false));
+    const onEscDrawer = (ev) => {
+      if (ev.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onEscDrawer);
+
+    // ==================== BANDA 1: BARRA DE MANDO SUPERIOR FULL-WIDTH ====================
+    const cmdbar = el("div", "rg-cmdbar");
+    const cmdLeft = el("div", "rg-cmd-left");
+
+    const btnHamburger = el("button", "rg-hamburger-btn", "☰ Proyecciones");
+    btnHamburger.type = "button";
+    btnHamburger.title = "Abrir menú de proyecciones por región";
+    btnHamburger.addEventListener("click", () => setDrawerOpen(!drawer.classList.contains("is-open")));
+
+    const activeTitleBox = el("div", "rg-active-title");
+    const activeTitleH1 = el("h1", "", "Guía de Rayos · GE Optima XR646");
+    const activeTitleSub = el(
+      "p",
+      "",
+      "JEDI HF 65 kW · OTS + Wallstand Digital 41×41 cm (DQE ~68%, 14-bit)"
     );
+    activeTitleBox.appendChild(activeTitleH1);
+    activeTitleBox.appendChild(activeTitleSub);
+
+    cmdLeft.appendChild(btnHamburger);
+    cmdLeft.appendChild(activeTitleBox);
+
+    const cmdRight = el("div", "rg-cmd-right");
+    const habBar = el("div", "rg-habitus-bar");
 
     const toolbar = el("div", "rg-toolbar");
-    const btnNew = el("button", "btn btn-primary btn-sm", "➕ Nueva proyección");
+    const btnEditTop = el("button", "btn btn-secondary btn-sm", "✏️ Editar");
+    btnEditTop.type = "button";
+    const btnNew = el("button", "btn btn-primary btn-sm", "➕ Nueva");
     btnNew.type = "button";
-    const btnExport = el("button", "btn btn-secondary btn-sm", "⬇️ Exportar JSON");
+    const btnExport = el("button", "btn btn-secondary btn-sm", "⬇️ JSON");
     btnExport.type = "button";
-    const btnImport = el("button", "btn btn-secondary btn-sm", "⬆️ Importar JSON");
+    btnExport.title = "Exportar guía de Rayos en JSON";
+    const btnImport = el("button", "btn btn-secondary btn-sm", "⬆️ JSON");
     btnImport.type = "button";
+    btnImport.title = "Importar guía de Rayos en JSON";
     const fileInput = el("input", "hidden");
     fileInput.type = "file";
     fileInput.accept = ".json,application/json";
-    const btnResetAll = el("button", "btn btn-danger btn-sm", "♻️ Restaurar base");
+    const btnResetAll = el("button", "btn btn-danger btn-sm", "♻️");
     btnResetAll.type = "button";
+    btnResetAll.title = "Restaurar catálogo base GE Optima XR646";
 
+    toolbar.appendChild(btnEditTop);
     toolbar.appendChild(btnNew);
     toolbar.appendChild(btnExport);
     toolbar.appendChild(btnImport);
     toolbar.appendChild(fileInput);
     toolbar.appendChild(btnResetAll);
-    topbar.appendChild(titleBlock);
-    topbar.appendChild(toolbar);
-    wrap.appendChild(topbar);
 
-    // Buscador + filtros de región
-    const filterCard = el("div", "rg-filter-card");
-    const searchRow = el("div", "rg-search-row");
-    const searchInput = el("input", "rg-search-input");
-    searchInput.type = "search";
-    searchInput.placeholder = "Buscar proyección (ej. Tórax PA, Stitching, Columna Total, EEII, Mano, Lumbar)...";
-    searchInput.autocomplete = "off";
-    searchRow.appendChild(searchInput);
-    filterCard.appendChild(searchRow);
+    cmdRight.appendChild(habBar);
+    cmdRight.appendChild(toolbar);
+    cmdbar.appendChild(cmdLeft);
+    cmdbar.appendChild(cmdRight);
+    wrap.appendChild(cmdbar);
 
-    const pillsRow = el("div", "rg-region-pills");
-    filterCard.appendChild(pillsRow);
-    wrap.appendChild(filterCard);
+    // Contenedor principal full-width (Simulador 3D + DRR -> Consola -> Guía clínica)
+    const detailPanel = el("div", "rg-workspace");
+    wrap.appendChild(detailPanel);
 
-    // Layout 2 columnas: lista + ficha/simulador
-    const layout = el("div", "rg-layout");
-    const listPanel = el("aside", "rg-list-panel");
-    const detailPanel = el("div", "rg-detail");
-    layout.appendChild(listPanel);
-    layout.appendChild(detailPanel);
-    wrap.appendChild(layout);
-
+    wrap.appendChild(drawerOverlay);
+    wrap.appendChild(drawer);
     container.appendChild(wrap);
 
     function getFilteredCatalog() {
@@ -1394,31 +1439,51 @@
     function renderList() {
       clearNode(listPanel);
       const items = getFilteredCatalog();
-      listPanel.appendChild(el("div", "rg-list-count", items.length + " proyecciones"));
 
       if (items.length === 0) {
         listPanel.appendChild(el("div", "helper-text", "No hay proyecciones que coincidan."));
         return;
       }
 
+      // Agrupar proyecciones por región anatómica dentro del menú hamburguesa
+      const grouped = new Map();
       items.forEach((p) => {
-        const btn = el("button", "rg-proj-item" + (p.id === selectedId ? " is-active" : ""));
-        btn.type = "button";
-        btn.appendChild(el("div", "rg-proj-name", p.name));
-        const meta = el("div", "rg-proj-meta");
-        meta.appendChild(el("span", "", p.region + " · DFI " + p.sid + " cm"));
-        if (p.pediatric) meta.appendChild(el("span", "rg-ped-badge", "Pediátrico"));
-        btn.appendChild(meta);
+        const key = p.region || "Otras";
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(p);
+      });
 
-        btn.addEventListener("click", () => {
-          selectedId = p.id;
-          syncSimToOptimum(p);
-          renderList();
-          renderDetail();
+      grouped.forEach((groupItems, regionName) => {
+        const grp = el("div", "rg-group-block");
+        grp.appendChild(el("div", "rg-group-title", regionName + " (" + groupItems.length + ")"));
+
+        groupItems.forEach((p) => {
+          const btn = el("button", "rg-proj-item" + (p.id === selectedId ? " is-active" : ""));
+          btn.type = "button";
+          btn.appendChild(el("div", "rg-proj-name", p.name));
+          const meta = el("div", "rg-proj-meta");
+          meta.appendChild(el("span", "", "DFI " + p.sid + " cm · " + p.posture));
+          if (p.pediatric) meta.appendChild(el("span", "rg-ped-badge", "Pediátrico"));
+          btn.appendChild(meta);
+
+          btn.addEventListener("click", () => {
+            selectedId = p.id;
+            syncSimToOptimum(p);
+            renderList();
+            renderDetail();
+            setDrawerOpen(false);
+          });
+          grp.appendChild(btn);
         });
-        listPanel.appendChild(btn);
+
+        listPanel.appendChild(grp);
       });
     }
+
+    btnEditTop.addEventListener("click", () => {
+      const p = getSelectedProj();
+      if (p) openEditModal(p);
+    });
 
     function renderDetail() {
       if (engine3d) {
@@ -1428,27 +1493,59 @@
       clearNode(detailPanel);
       const proj = getSelectedProj();
       if (!proj) {
-        detailPanel.appendChild(el("div", "rg-card", "No hay proyecciones en el catálogo."));
+        detailPanel.appendChild(el("div", "rg-console-strip", "No hay proyecciones en el catálogo."));
         return;
       }
 
-      const optTech = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 70, mas: 10 };
+      const optTech = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 75, mas: 10 };
 
-      // 1. Tarjeta de Técnica y Posicionamiento
-      const infoCard = el("section", "rg-card");
-      const head = el("div", "rg-card-head");
-      const headLeft = el("div");
-      headLeft.appendChild(el("h2", "", proj.name));
-      headLeft.appendChild(
-        el("p", "rg-card-sub", proj.region + " · " + proj.posture + (proj.pediatric ? " · Protocolo Pediátrico" : ""))
-      );
+      // Actualizar barra de mando superior (título + selector de contextura)
+      activeTitleH1.textContent = proj.name;
+      activeTitleSub.textContent =
+        proj.region +
+        " · " +
+        proj.posture +
+        " · GE Optima XR646 (FPD 41×41 cm, DQE 68%)" +
+        (proj.pediatric ? " · Pediátrico" : "");
 
-      const headActions = el("div", "row-actions");
-      const btnEdit = el("button", "btn btn-secondary btn-sm", "✏️ Editar");
-      btnEdit.type = "button";
-      btnEdit.addEventListener("click", () => openEditModal(proj));
+      clearNode(habBar);
+      [
+        { k: "slim", l: proj.pediatric ? "Pequeño" : "Delgado" },
+        { k: "std", l: "Estándar" },
+        { k: "large", l: proj.pediatric ? "Mayor" : "Robusto" }
+      ].forEach((h) => {
+        const b = el("button", "rg-habitus-btn" + (habitus === h.k ? " is-active" : ""), h.l);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          habitus = h.k;
+          syncSimToOptimum(proj);
+          renderDetail();
+        });
+        habBar.appendChild(b);
+      });
 
-      const btnDel = el("button", "btn btn-danger btn-sm", "🗑️ Eliminar");
+      // ==================== BANDA 2: SIMULADOR 3D + DRR PROTAGONISTA FULL-WIDTH ====================
+      const simHero = el("section", "rg-sim-hero");
+
+      const setupPane = el("div", "rg-viewport-pane");
+      const setupBar = el("div", "rg-viewport-bar");
+      setupBar.appendChild(el("span", "rg-sim-title", "Posicionamiento 3D · OTS + Wallstand Digital"));
+      const simBtns = el("div", "row-actions");
+      const btnOpt = el("button", "btn btn-primary btn-sm", "🎯 Técnica óptima");
+      btnOpt.type = "button";
+      const btnErr = el("button", "btn btn-secondary btn-sm", "⚠️ Simular error");
+      btnErr.type = "button";
+      simBtns.appendChild(btnOpt);
+      simBtns.appendChild(btnErr);
+      setupBar.appendChild(simBtns);
+      const setupStage = el("div", "rg-svg-stage");
+      setupPane.appendChild(setupBar);
+      setupPane.appendChild(setupStage);
+
+      const radPane = el("div", "rg-viewport-pane");
+      const radBar = el("div", "rg-viewport-bar");
+      radBar.appendChild(el("span", "rg-sim-title", "Radiografía DRR Simulada · 14-bit Tissue Equalization"));
+      const btnDel = el("button", "btn btn-ghost btn-sm", "🗑️ Eliminar");
       btnDel.type = "button";
       btnDel.addEventListener("click", () => {
         if (catalog.length <= 1) {
@@ -1464,98 +1561,17 @@
         renderDetail();
         global.ORClient.showToast("Proyección eliminada.");
       });
-
-      headActions.appendChild(btnEdit);
-      headActions.appendChild(btnDel);
-      head.appendChild(headLeft);
-      head.appendChild(headActions);
-      infoCard.appendChild(head);
-
-      // Selector de contextura
-      const habBar = el("div", "rg-habitus-bar");
-      habBar.appendChild(el("span", "rg-habitus-label", "Contextura:"));
-      [
-        { k: "slim", l: proj.pediatric ? "Lactante / Pequeño" : "Delgado" },
-        { k: "std", l: "Estándar" },
-        { k: "large", l: proj.pediatric ? "Escolar / Mayor" : "Robusto" }
-      ].forEach((h) => {
-        const b = el("button", "rg-habitus-btn" + (habitus === h.k ? " is-active" : ""), h.l);
-        b.type = "button";
-        b.addEventListener("click", () => {
-          habitus = h.k;
-          syncSimToOptimum(proj);
-          renderDetail();
-        });
-        habBar.appendChild(b);
-      });
-      infoCard.appendChild(habBar);
-
-      // KPIs de técnica
-      const techGrid = el("div", "rg-tech-grid");
-      function addKpi(label, val, valCls) {
-        const box = el("div", "rg-kpi");
-        box.appendChild(el("div", "rg-kpi-label", label));
-        box.appendChild(el("div", "rg-kpi-val " + (valCls || ""), val));
-        techGrid.appendChild(box);
-      }
-      addKpi("kVp sugerido", optTech.kvp + " kVp");
-      addKpi("mAs sugerido", optTech.mas + " mAs");
-      addKpi("DFI / SID", proj.sid + " cm", "is-blue");
-      addKpi("Angulación RC", (proj.angle >= 0 ? "+" : "") + proj.angle + "°", "is-blue");
-      addKpi("Foco / AEC", proj.focus || "Fino / Libre", "is-white");
-      infoCard.appendChild(techGrid);
-
-      // Detalles de posicionamiento
-      const posGrid = el("div", "rg-pos-grid");
-      function addPos(title, text) {
-        const box = el("div", "rg-pos-box");
-        box.appendChild(el("h3", "", title));
-        box.appendChild(el("p", "", text || "—"));
-        posGrid.appendChild(box);
-      }
-      addPos("Posicionamiento del paciente", proj.patientPosition);
-      addPos("Rayo central (RC)", proj.centralRay);
-      addPos("Detector / Bucky", proj.detector);
-      addPos("Colimación y Respiración", (proj.collimation || "") + (proj.respiration ? " · " + proj.respiration : ""));
-      infoCard.appendChild(posGrid);
-      detailPanel.appendChild(infoCard);
-
-      // 2. Tarjeta del Simulador Interactivo con Fantoma
-      const simCard = el("section", "rg-card");
-      const simHead = el("div", "rg-card-head");
-      const simTitle = el("div");
-      simTitle.appendChild(el("h2", "", "Simulador de Fantoma en Vivo"));
-      simTitle.appendChild(
-        el("p", "rg-card-sub", "Cargado con la técnica óptima actual. Ajusta kVp, mAs, DFI o rotación para ver el efecto diagnóstico.")
-      );
-      const simBtns = el("div", "row-actions");
-      const btnOpt = el("button", "btn btn-primary btn-sm", "🎯 Técnica óptima");
-      btnOpt.type = "button";
-      const btnErr = el("button", "btn btn-secondary btn-sm", "⚠️ Simular error");
-      btnErr.type = "button";
-      simBtns.appendChild(btnOpt);
-      simBtns.appendChild(btnErr);
-      simHead.appendChild(simTitle);
-      simHead.appendChild(simBtns);
-      simCard.appendChild(simHead);
-
-      const simGrid = el("div", "rg-sim-grid");
-
-      // Izquierda: Esquema de toma
-      const setupBox = el("div", "rg-sim-box");
-      setupBox.appendChild(el("div", "rg-sim-title", "Esquema de Toma (Tubo + Fantoma + Detector)"));
-      const setupStage = el("div", "rg-svg-stage");
-      setupBox.appendChild(setupStage);
-
-      // Derecha: Radiografía simulada
-      const radBox = el("div", "rg-sim-box");
-      radBox.appendChild(el("div", "rg-sim-title", "Resultado Radiográfico Simulado"));
+      radBar.appendChild(btnDel);
       const radStage = el("div", "rg-svg-stage");
-      radBox.appendChild(radStage);
+      radPane.appendChild(radBar);
+      radPane.appendChild(radStage);
 
-      simGrid.appendChild(setupBox);
-      simGrid.appendChild(radBox);
-      simCard.appendChild(simGrid);
+      simHero.appendChild(setupPane);
+      simHero.appendChild(radPane);
+      detailPanel.appendChild(simHero);
+
+      // ==================== BANDA 3: CONSOLA XR646 (DEI + SLIDERS) ====================
+      const simCard = el("section", "rg-console-strip");
 
       // Barra de Índice de Exposición y veredicto diagnóstico
       const eiBar = el("div", "rg-ei-bar");
@@ -1783,33 +1799,61 @@
       refreshSimulator();
       detailPanel.appendChild(simCard);
 
-      // 3. Tarjeta de Criterios de Imagen Diagnóstica + Errores Frecuentes
-      const critCard = el("section", "rg-card");
-      critCard.appendChild(el("h2", "", "Criterios de Imagen Diagnóstica"));
+      // ==================== BANDA 4: GUÍA CLÍNICA EN 3 COLUMNAS FULL-WIDTH ====================
+      const clinStrip = el("section", "rg-clinical-strip");
 
-      const critGrid = el("div", "rg-criteria-grid");
+      // Columna 1: Técnica referencial + Posicionamiento
+      const colPos = el("div", "rg-clinical-col");
+      colPos.appendChild(el("h3", "rg-col-heading", "Técnica y Posicionamiento"));
 
-      const okCol = el("div");
-      okCol.appendChild(el("h3", "rg-sim-title", "✅ Qué validar antes de aprobar"));
+      const techInline = el("div", "rg-tech-inline");
+      function addChip(label, val, cls) {
+        const c = el("div", "rg-tech-chip");
+        c.appendChild(el("span", "", label));
+        c.appendChild(el("strong", cls || "", val));
+        techInline.appendChild(c);
+      }
+      addChip("kVp", optTech.kvp + " kVp");
+      addChip("mAs", optTech.mas + " mAs");
+      addChip("DFI", proj.sid + " cm", "is-blue");
+      addChip("RC", (proj.angle >= 0 ? "+" : "") + proj.angle + "°", "is-blue");
+      addChip("Foco / AEC", proj.focus || "1.2 mm / Libre", "is-white");
+      colPos.appendChild(techInline);
+
+      const kvList = el("div", "rg-kv-list");
+      function addKv(lbl, txt) {
+        const it = el("div", "rg-kv-item");
+        it.appendChild(el("strong", "", lbl));
+        it.appendChild(document.createTextNode(txt || "—"));
+        kvList.appendChild(it);
+      }
+      addKv("Posicionamiento del paciente", proj.patientPosition);
+      addKv("Rayo central (RC)", proj.centralRay);
+      addKv("Detector / Wallstand", proj.detector);
+      addKv("Colimación y Respiración", (proj.collimation || "") + (proj.respiration ? " · " + proj.respiration : ""));
+      colPos.appendChild(kvList);
+
+      // Columna 2: Criterios de imagen diagnóstica
+      const colOk = el("div", "rg-clinical-col");
+      colOk.appendChild(el("h3", "rg-col-heading", "✅ Criterios de Imagen Diagnóstica"));
       const okUl = el("ul", "rg-criteria-list");
       (proj.criteria || []).forEach((c) => okUl.appendChild(el("li", "", c)));
-      okCol.appendChild(okUl);
+      colOk.appendChild(okUl);
 
-      const errCol = el("div");
-      errCol.appendChild(el("h3", "rg-sim-title", "⚠️ Errores frecuentes y corrección"));
+      // Columna 3: Errores frecuentes y nota del servicio
+      const colErr = el("div", "rg-clinical-col");
+      colErr.appendChild(el("h3", "rg-col-heading", "⚠️ Errores Frecuentes y Notas"));
       const errUl = el("ul", "rg-criteria-list rg-errors-list");
       (proj.errors || []).forEach((e) => errUl.appendChild(el("li", "", e)));
-      errCol.appendChild(errUl);
-
-      critGrid.appendChild(okCol);
-      critGrid.appendChild(errCol);
-      critCard.appendChild(critGrid);
-
+      colErr.appendChild(errUl);
       if (proj.notes) {
-        critCard.appendChild(el("div", "rg-notes-box", "💡 Nota del servicio: " + proj.notes));
+        colErr.appendChild(el("div", "rg-notes-box", "💡 " + proj.notes));
       }
 
-      detailPanel.appendChild(critCard);
+      clinStrip.appendChild(colPos);
+      clinStrip.appendChild(colOk);
+      clinStrip.appendChild(colErr);
+      detailPanel.appendChild(clinStrip);
     }
 
     /* ======================================================================
