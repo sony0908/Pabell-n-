@@ -159,15 +159,11 @@
             }
           });
 
-          // Normalizar altura exactamente a skeleton.glb (4.10 u, pies en -2.05)
-          const box = new THREE.Box3().setFromObject(scene);
-          const size = new THREE.Vector3();
-          const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-          const baseScale = size.y > 0.1 ? 4.12 / size.y : 2.12;
+          // Orientar body_contour.glb hacia +Z (misma dirección que skeleton.glb)
+          scene.rotation.y = -Math.PI / 2;
+          scene.updateMatrixWorld(true);
 
-          sharedBodyData = { scene, bones, restQuats, baseScale, centerY: center.y, bodyMat };
+          sharedBodyData = { scene, bones, restQuats, baseScale: 2.16, bodyMat };
           resolve(sharedBodyData);
         },
         undefined,
@@ -182,57 +178,74 @@
 
   function applyBodyHabitusAndPose(THREE, bodyHolder, bodyData, proj, simState) {
     if (!bodyHolder || !bodyData) return;
-    const { bones, restQuats, baseScale, centerY } = bodyData;
+    const { scene, bones, restQuats, baseScale } = bodyData;
     const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
 
-    // Escala gradual de contextura: conserva altura (Y) y ensancha/adelgaza X y Z (AP/lateral)
+    // Escala gradual de contextura: conserva altura exacta (Y = 2.16) y ensancha/adelgaza X y Z
     const sx = baseScale * (0.58 + 0.42 * bodyFactor);
     const sz = baseScale * (0.42 + 0.58 * bodyFactor);
     bodyHolder.scale.set(sx, baseScale, sz);
-    bodyHolder.position.set(0, -centerY * baseScale, -0.07);
+    bodyHolder.position.set(0, -0.06, -0.08);
 
-    // Restaurar todos los huesos del contorno a su pose base antes de aplicar ángulos
+    // 1. Restaurar todos los huesos del contorno a su pose base
     Object.keys(restQuats).forEach((k) => {
       if (bones[k]) bones[k].quaternion.copy(restQuats[k]);
     });
+    scene.updateMatrixWorld(true);
 
-    const rotBone = (name, rxDeg, ryDeg, rzDeg) => {
+    // Helper: rota un hueso Rigify un ángulo exacto alrededor de un eje en espacio del cuerpo (+X derecha->izq, +Y arriba, +Z frente)
+    const bodyWorldQuat = new THREE.Quaternion();
+    bodyHolder.getWorldQuaternion(bodyWorldQuat);
+
+    const rotBoneBodyAxis = (name, ax, ay, az, deg) => {
       const bn = bones[name];
-      if (!bn) return;
-      const q = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler((rxDeg * Math.PI) / 180, (ryDeg * Math.PI) / 180, (rzDeg * Math.PI) / 180, "XYZ")
-      );
-      bn.quaternion.multiply(q);
+      if (!bn || !bn.parent || !deg) return;
+      bn.parent.updateMatrixWorld(true);
+      const parentWorldQ = new THREE.Quaternion();
+      bn.parent.getWorldQuaternion(parentWorldQ);
+
+      // Eje deseado en mundo (rotado por bodyHolder), luego llevado al espacio local del padre del hueso
+      const axis = new THREE.Vector3(ax, ay, az).normalize().applyQuaternion(bodyWorldQuat);
+      axis.applyQuaternion(parentWorldQ.clone().invert()).normalize();
+
+      const deltaQ = new THREE.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180);
+      bn.quaternion.premultiply(deltaQ);
+      bn.updateMatrixWorld(true);
     };
 
     const ph = (proj && proj.phantom) || "chest_pa";
     const id = (proj && proj.id) || "";
 
-    // Bajar los brazos desde la T-pose original del mesh CC0 hacia los costados del cuerpo
+    // El mesh CC0 parte en A-pose (~33° abducido); skeleton.glb tiene los brazos casi verticales (~12°)
+    // => +21° en Z aduce el brazo derecho hacia el torso; -21° en Z aduce el izquierdo
     if (ph === "chest_lat") {
-      // Brazos arriba sobre la cabeza en Tórax Lateral
-      rotBone("upper_arm.L", 0, 0, -52);
-      rotBone("upper_arm.R", 0, 0, 52);
-    } else if (id === "codo-ped") {
-      // Brazo derecho abducido 36° + antebrazo flexionado 90°
-      rotBone("upper_arm.L", 0, 0, 68);
-      rotBone("upper_arm.R", 0, 0, -34);
-      rotBone("forearm.R", -82, 0, 0);
+      // Elevar ambos brazos 145° hacia adelante/arriba (-X) despejando campos pulmonares
+      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 18);
+      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -18);
+      rotBoneBodyAxis("upper_arm.R", 1, 0, 0, -145);
+      rotBoneBodyAxis("upper_arm.L", 1, 0, 0, -145);
     } else if (ph === "chest_pa") {
-      // Brazos ligeramente separados
-      rotBone("upper_arm.L", 0, 0, 56);
-      rotBone("upper_arm.R", 0, 0, -56);
+      // Brazos levemente separados (-16° respecto a vertical => +5° respecto a A-pose)
+      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 5);
+      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -5);
+    } else if (id === "codo-ped") {
+      // Brazo derecho abducido -36° respecto a vertical (~-15° extra desde A-pose) + codo flexionado 90° (-X)
+      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -21);
+      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, -15);
+      rotBoneBodyAxis("forearm.R", 1, 0, 0, -90);
     } else {
-      // Brazos relajados al costado del cuerpo
-      rotBone("upper_arm.L", 0, 0, 68);
-      rotBone("upper_arm.R", 0, 0, -68);
+      // Brazos alineados exactamente a lo largo de los húmeros del esqueleto
+      rotBoneBodyAxis("upper_arm.R", 0, 0, 1, 21);
+      rotBoneBodyAxis("upper_arm.L", 0, 0, 1, -21);
     }
 
+    // Piernas sincronizadas con rKnee y lHip del esqueleto
     if (ph === "knee_lat") {
-      rotBone("shin.R", 25, 0, 0);
-      rotBone("thigh.L", -14, 0, 18);
+      rotBoneBodyAxis("shin.R", 1, 0, 0, 25);
+      rotBoneBodyAxis("thigh.L", 0, 0, 1, 22);
+      rotBoneBodyAxis("thigh.L", 1, 0, 0, 18);
     } else if (ph === "knee_ap" || ph === "ankle" || ph === "foot") {
-      rotBone("thigh.L", 0, 0, 10);
+      rotBoneBodyAxis("thigh.L", 0, 0, 1, 12);
     }
   }
 
@@ -623,7 +636,6 @@
     function positionRigAndCameras(proj, simState, resetOrbit) {
       applyPoseAndIsolation(setupRig, proj, false);
       applyPoseAndIsolation(drrRig, proj, true);
-      applyBodyHabitusAndPose(THREE, bodyHolder, sharedBodyData, proj, simState);
 
       const preset = getRegionPreset(proj);
       const tx = preset.target[0];
@@ -640,11 +652,18 @@
       const rotRad = ((Number(simState.rotation) || 0) * Math.PI) / 180;
       setupPivot.rotation.set(0, rotRad, 0);
       drrPivot.rotation.set(0, rotRad, 0);
+      setupPivot.updateMatrixWorld(true);
 
-      // Dirección del haz (azimut + elevación por proyección + angulación del RC)
+      // Sincronizar contorno corporal 3D después de actualizar el pivote
+      applyBodyHabitusAndPose(THREE, bodyHolder, sharedBodyData, proj, simState);
+
+      // Dirección del haz: azimut + angulación cráneo-caudal en vivo (+ cefálico / - caudal)
       const azimDeg = preset.azim;
-      const rcAngle = Number(proj.angle) || 0;
-      const elevDeg = preset.elev + (preset.elev === 0 ? -rcAngle * 0.65 : 0);
+      const baseAngle = Number(proj.angle) || 0;
+      const rcAngle = typeof simState.angle === "number" ? simState.angle : baseAngle;
+      const deltaRc = rcAngle - baseAngle;
+      // +cefálico => tubo más abajo mirando hacia craneal (-elev); -caudal => tubo más arriba mirando hacia caudal (+elev)
+      const elevDeg = Math.max(-75, Math.min(75, preset.elev !== 0 ? preset.elev - deltaRc : -rcAngle));
 
       const azRad = (azimDeg * Math.PI) / 180;
       const elRad = (elevDeg * Math.PI) / 180;

@@ -1369,6 +1369,7 @@
         mas: Math.max(0.25, Math.min(630, Number(t.mas) || 10)),
         sid: Number(proj.sid) || 100,
         rotation: 0,
+        angle: Number(proj.angle) || 0,
         bodyFactor: bf,
         bodyRef: bf,
         focusMm: getDefaultFocusMm(proj),
@@ -1613,6 +1614,20 @@
         simState.rotation = v;
         refreshSimulator();
       });
+
+      const formatAngle = (deg) => {
+        if (deg > 0) return "+" + deg + "° Cef.";
+        if (deg < 0) return deg + "° Caud.";
+        return "0° (Perp.)";
+      };
+      const initAngle = typeof simState.angle === "number" ? simState.angle : Number(proj.angle) || 0;
+      const slAngle = makeSlider("Angulación Cráneo-Caudal", -30, 30, 1, initAngle, "°", (v) => {
+        simState.angle = v;
+        slAngle.valEl.textContent = formatAngle(v);
+        refreshSimulator();
+      });
+      slAngle.valEl.textContent = formatAngle(initAngle);
+
       const slBody = makeSlider(
         "Contextura corporal",
         75,
@@ -1743,6 +1758,8 @@
         slSid.valEl.textContent = simState.sid + " cm";
         slRot.inp.value = "0";
         slRot.valEl.textContent = "0 °";
+        slAngle.inp.value = String(simState.angle);
+        slAngle.valEl.textContent = formatAngle(simState.angle);
         const pctBody = Math.round((simState.bodyFactor || 1.0) * 100);
         slBody.inp.value = String(pctBody);
         slBody.valEl.textContent = pctBody + " %";
