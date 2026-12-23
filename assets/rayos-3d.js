@@ -638,8 +638,8 @@
 
     // ================= ADITAMENTO REAL GE LONG-LENGTH (COLUMNA TOTAL / EEII) =================
     // Basado en equipo real de sala: panel radiolúcido blanco con marco de aluminio,
-    // esquinas superiores redondeadas gris oscuro, 3 LEDs rojos de alineación,
-    // base en U gris oscura graduada con pedales de freno, manillar lateral derecho y barra lateral izq.
+    // esquinas superiores redondeadas gris oscuro, base en U gris oscura graduada
+    // con pedales de freno, manillar lateral derecho y barra lateral izquierda.
     const standGroup = new THREE.Group();
     standGroup.visible = false;
     const standPanelMat = new THREE.MeshStandardMaterial({
@@ -653,18 +653,6 @@
     const standAlumMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.32, metalness: 0.58 });
     const standDarkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.22 });
     const standRulerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.15 });
-    const standLedMat = new THREE.MeshStandardMaterial({
-      color: 0xff3b3b,
-      emissive: 0xff1e1e,
-      emissiveIntensity: 2.2,
-      roughness: 0.2
-    });
-    const standLedHaloMat = new THREE.MeshBasicMaterial({
-      color: 0xff2a2a,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false
-    });
     const standPedalRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
 
     // Panel vertical radiolúcido (z = -0.36, desde y = -1.86 hasta y = +1.82)
@@ -690,16 +678,6 @@
     cornerL.rotation.z = Math.PI / 2;
     cornerL.position.set(-0.44, 1.71, standPanelZ);
     standGroup.add(cornerL, cornerR);
-
-    // 3 LEDs rojos de alineación en la parte superior central del panel
-    [-0.14, 0, 0.14].forEach((lx) => {
-      const led = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 14), standLedMat);
-      led.rotation.x = Math.PI / 2;
-      led.position.set(lx, 1.54, standPanelZ + 0.02);
-      const halo = new THREE.Mesh(new THREE.CircleGeometry(0.068, 16), standLedHaloMat);
-      halo.position.set(lx, 1.54, standPanelZ + 0.028);
-      standGroup.add(led, halo);
-    });
 
     // Base en U esculpida gris oscura apoyada en el suelo (y = -2.05)
     const uRear = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.22, 0.22), standDarkMat);
