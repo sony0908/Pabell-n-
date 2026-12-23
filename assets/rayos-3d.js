@@ -818,38 +818,37 @@
     lowTread.position.set(0, lowY + 0.002, lowZ);
     stepStoolGroup.add(lowRim, lowTread);
 
-    // Estructura tubular cromada lateral (izquierda y derecha) + patas delanteras curvas + regatones negros
+    // Estructura tubular cromada lateral (izquierda y derecha) con patas rectas y regatones negros
     [-legX, legX].forEach((sx) => {
-      // Pata trasera vertical (z = -0.17, libre del travesaño trasero del stand en z = -0.27)
+      const rearZ = topZ - 0.18;  // -0.16
+      const frontZ = lowZ + 0.17; // +0.60 (bajo las esquinas delanteras del peldaño inferior)
+
+      // Pata trasera vertical (desde marco superior y=-0.03 hasta regatón y=-0.63)
       const rearLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.60, 12), chromeMat);
-      rearLeg.position.set(sx, -0.34, topZ - 0.18);
-      // Poste intermedio (frente del peldaño superior)
-      const midPost = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.33, 12), chromeMat);
-      midPost.position.set(sx, -0.20, topZ + 0.18);
-      // Barra lateral inferior horizontal
-      const sideBar = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.68, 12), chromeMat);
+      rearLeg.position.set(sx, -0.33, rearZ);
+      // Poste intermedio (frente del peldaño superior hasta barra lateral)
+      const midPost = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.38, 12), chromeMat);
+      midPost.position.set(sx, -0.22, topZ + 0.18);
+      // Barra lateral horizontal uniendo pata trasera, poste intermedio y pata delantera
+      const sideBar = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, frontZ - rearZ, 12), chromeMat);
       sideBar.rotation.x = Math.PI / 2;
-      sideBar.position.set(sx, lowY - 0.04, topZ + 0.16);
-      // Curva delantera de la pata frontal (cuarto de toro)
-      const frontBend = new THREE.Mesh(new THREE.TorusGeometry(0.10, tubeR, 10, 14, Math.PI / 2), chromeMat);
-      frontBend.rotation.y = Math.PI / 2;
-      frontBend.position.set(sx, lowY - 0.14, topZ + 0.50);
-      // Tramo vertical inferior de la pata frontal
-      const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.17, 12), chromeMat);
-      frontLeg.position.set(sx, -0.565, topZ + 0.60);
+      sideBar.position.set(sx, lowY - 0.08, (rearZ + frontZ) / 2);
+      // Pata delantera recta conectada directamente hasta la parte metálica del peldaño inferior
+      const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.27, 12), chromeMat);
+      frontLeg.position.set(sx, -0.505, frontZ);
       // Regatones de goma negra antideslizante (base en y = -0.68)
       const tipRear = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.055, 12), tipMat);
-      tipRear.position.set(sx, -0.652, topZ - 0.18);
+      tipRear.position.set(sx, -0.652, rearZ);
       const tipFront = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.055, 12), tipMat);
-      tipFront.position.set(sx, -0.652, topZ + 0.60);
+      tipFront.position.set(sx, -0.652, frontZ);
 
-      stepStoolGroup.add(rearLeg, midPost, sideBar, frontBend, frontLeg, tipRear, tipFront);
+      stepStoolGroup.add(rearLeg, midPost, sideBar, frontLeg, tipRear, tipFront);
     });
 
     // Travesaño horizontal central entre ambos marcos
     const crossTube = new THREE.Mesh(new THREE.CylinderGeometry(tubeR * 0.9, tubeR * 0.9, legX * 2, 12), chromeMat);
     crossTube.rotation.z = Math.PI / 2;
-    crossTube.position.set(0, lowY - 0.04, topZ + 0.05);
+    crossTube.position.set(0, lowY - 0.08, topZ + 0.05);
     stepStoolGroup.add(crossTube);
 
     setupScene.add(stepStoolGroup);
