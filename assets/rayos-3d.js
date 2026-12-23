@@ -484,7 +484,7 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 0.45;
-    controls.maxDistance = 12.0;
+    controls.maxDistance = 16.0;
 
     // Iluminación clínica limpia
     setupScene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
@@ -495,8 +495,8 @@
     rimLight.position.set(-2.5, 1.0, -2.5);
     setupScene.add(rimLight);
 
-    // Piso sutil de sala RX
-    const gridHelper = new THREE.GridHelper(3.4, 14, 0x334155, 0x132038);
+    // Piso de sala RX (10 u ≈ 4.15 m × 4.15 m; cada cuadro ≈ 20 cm)
+    const gridHelper = new THREE.GridHelper(10.0, 20, 0x334155, 0x132038);
     gridHelper.position.y = -2.06;
     setupScene.add(gridHelper);
 
@@ -510,13 +510,13 @@
     setupPivot.add(setupSkelWrap);
     roomTransformGroup.add(setupPivot);
 
-    // Rig visual del Tubo RX + Haz colimado + Detector/Bucky
+    // Rig visual del Tubo RX OTS + Haz colimado + Detector/Bucky (escala real 1:1)
     const rigGroup = new THREE.Group();
     const tubeMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.5 });
     const colMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 });
-    const tubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.24), tubeMat);
-    const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), colMat);
-    collimator.position.z = -0.14;
+    const tubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.42), tubeMat);
+    const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.11), colMat);
+    collimator.position.z = -0.25;
     const tubeGroup = new THREE.Group();
     tubeGroup.add(tubeHousing);
     tubeGroup.add(collimator);
@@ -922,14 +922,15 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D (OTS + Haz colimado + Wallstand Digital 41×41 cm o FPD en Mesa Móvil)
+      // Posicionar rig 3D en escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
       const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
       const sidCm = Math.max(80, Number(simState.sid) || 100);
+      const sidU = sidCm / 41.5;
       const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
       const colW = preset.colW || 0.8;
       const colH = preset.colH || 0.9;
       const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
-      const tubeDist = Math.max(0.75, (sidCm / 100) * 1.15 - detDist + 0.14);
+      const tubeDist = Math.max(1.1, sidU - detDist);
 
       rigGroup.position.set(tx, ty, tz);
       rigGroup.lookAt(tx + tubeDir.x, ty + tubeDir.y, tz + tubeDir.z);
@@ -1016,7 +1017,7 @@
         }
       });
 
-      const beamStartZ = tubeDist - 0.14;
+      const beamStartZ = tubeDist - 0.30;
       const beamEndZ = -detDist + 0.015;
       const totalBeamLen = Math.max(0.2, beamStartZ - beamEndZ);
       beamMesh.scale.set(colW, isStitch ? fpdH * 0.95 : colH, totalBeamLen);
@@ -1028,29 +1029,32 @@
       rayPos.setXYZ(1, 0, 0, beamEndZ);
       rayPos.needsUpdate = true;
 
-      // Encuadrar cámara orbital en plano general amplio al cambiar de proyección
+      // Encuadrar cámara orbital en plano general amplio mostrando paciente, estativo/mesa y tubo OTS a SID real
       const presetKey = (proj.id || "") + "|" + preset.label;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
         const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
         const worldTubeDir = tubeDir.clone().applyQuaternion(roomTransformGroup.quaternion).normalize();
-        controls.target.copy(worldTarget);
+        const camAim = worldTarget.clone().addScaledVector(worldTubeDir, sidU * 0.24);
+        controls.target.copy(camAim);
         const orbitDist = isStitch
-          ? Math.max(4.5, span * 4.2)
+          ? Math.max(5.8, sidU * 1.48, span * 4.4)
           : isTable
-            ? Math.max(4.6, span * 6.0)
-            : Math.max(3.9, span * 5.2);
+            ? Math.max(5.0, sidU * 1.75, span * 6.0)
+            : Math.max(4.6, sidU * 1.48, span * 5.2);
         if (isTable) {
           setupCam.position.set(
-            worldTarget.x + orbitDist * 0.80,
-            worldTarget.y + orbitDist * 0.56,
-            worldTarget.z + orbitDist * 0.64
+            camAim.x + orbitDist * 0.80,
+            camAim.y + orbitDist * 0.50,
+            camAim.z + orbitDist * 0.62
           );
         } else {
+          // Vista lateral-oblicua para apreciar claramente la distancia real SID entre estativo y tubo OTS
+          const sideVec = new THREE.Vector3(-worldTubeDir.z, 0, worldTubeDir.x).normalize();
           setupCam.position.set(
-            worldTarget.x + worldTubeDir.x * orbitDist * 0.68 + 0.56 * orbitDist,
-            worldTarget.y + 0.20 * orbitDist,
-            worldTarget.z + worldTubeDir.z * orbitDist * 0.72 + 0.24 * orbitDist
+            camAim.x + sideVec.x * orbitDist * 0.84 + worldTubeDir.x * orbitDist * 0.34,
+            camAim.y + orbitDist * 0.20,
+            camAim.z + sideVec.z * orbitDist * 0.84 + worldTubeDir.z * orbitDist * 0.34
           );
         }
         controls.update();
