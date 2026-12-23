@@ -787,61 +787,61 @@
     setupScene.add(tableGroup);
 
     // ================= ESCALÓN CLÍNICO DE 2 PELDAÑOS (EXTREMIDAD INFERIOR EN ESTATIVO) =================
-    // Basado en foto real: estructura tubular cromada con patas delanteras curvas, regatones de goma negra
-    // y 2 peldaños con marco metálico y superficie antideslizante negra.
-    // Superficie del último peldaño (superior) en y = 0 local; base de regatones en el suelo en y = -0.92 local.
+    // Dimensiones compactas para encajar limpiamente dentro de la base en U del aditamento GE (hueco interno ±0.44)
+    // sin chocar con los brazos ni el panel trasero.
+    // Superficie del último peldaño (superior) en y = 0 local; base de regatones en el suelo en y = -0.68 local.
     const stepStoolGroup = new THREE.Group();
     stepStoolGroup.visible = false;
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.85 });
     const treadMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92, metalness: 0.04 });
     const tipMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.88, metalness: 0.05 });
 
-    const stW = 1.08;
-    const stD = 0.58;
-    const topZ = -0.05;
-    const lowZ = 0.52;
-    const lowY = -0.46;
-    const legX = 0.49;
-    const tubeR = 0.026;
+    const stW = 0.78;
+    const stD = 0.42;
+    const topZ = 0.02;
+    const lowZ = 0.43;
+    const lowY = -0.34;
+    const legX = 0.35;
+    const tubeR = 0.020;
 
     // Peldaño superior (último peldaño, donde se para el paciente en y = 0)
-    const topRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.072, stD), chromeMat);
-    topRim.position.set(0, -0.036, topZ);
-    const topTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.07, 0.016, stD - 0.07), treadMat);
+    const topRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.058, stD), chromeMat);
+    topRim.position.set(0, -0.029, topZ);
+    const topTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.06, 0.014, stD - 0.06), treadMat);
     topTread.position.set(0, 0.002, topZ);
     stepStoolGroup.add(topRim, topTread);
 
-    // Peldaño inferior (primer peldaño en y = -0.46)
-    const lowRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.072, stD), chromeMat);
-    lowRim.position.set(0, lowY - 0.036, lowZ);
-    const lowTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.07, 0.016, stD - 0.07), treadMat);
+    // Peldaño inferior (primer peldaño en y = -0.34)
+    const lowRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.058, stD), chromeMat);
+    lowRim.position.set(0, lowY - 0.029, lowZ);
+    const lowTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.06, 0.014, stD - 0.06), treadMat);
     lowTread.position.set(0, lowY + 0.002, lowZ);
     stepStoolGroup.add(lowRim, lowTread);
 
     // Estructura tubular cromada lateral (izquierda y derecha) + patas delanteras curvas + regatones negros
     [-legX, legX].forEach((sx) => {
-      // Pata trasera vertical
-      const rearLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.82, 12), chromeMat);
-      rearLeg.position.set(sx, -0.47, topZ - 0.25);
+      // Pata trasera vertical (z = -0.17, libre del travesaño trasero del stand en z = -0.27)
+      const rearLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.60, 12), chromeMat);
+      rearLeg.position.set(sx, -0.34, topZ - 0.18);
       // Poste intermedio (frente del peldaño superior)
-      const midPost = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.45, 12), chromeMat);
-      midPost.position.set(sx, -0.28, topZ + 0.25);
+      const midPost = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.33, 12), chromeMat);
+      midPost.position.set(sx, -0.20, topZ + 0.18);
       // Barra lateral inferior horizontal
-      const sideBar = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.94, 12), chromeMat);
+      const sideBar = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.68, 12), chromeMat);
       sideBar.rotation.x = Math.PI / 2;
-      sideBar.position.set(sx, lowY - 0.05, topZ + 0.22);
+      sideBar.position.set(sx, lowY - 0.04, topZ + 0.16);
       // Curva delantera de la pata frontal (cuarto de toro)
-      const frontBend = new THREE.Mesh(new THREE.TorusGeometry(0.14, tubeR, 10, 14, Math.PI / 2), chromeMat);
+      const frontBend = new THREE.Mesh(new THREE.TorusGeometry(0.10, tubeR, 10, 14, Math.PI / 2), chromeMat);
       frontBend.rotation.y = Math.PI / 2;
-      frontBend.position.set(sx, lowY - 0.19, topZ + 0.69);
+      frontBend.position.set(sx, lowY - 0.14, topZ + 0.50);
       // Tramo vertical inferior de la pata frontal
-      const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.23, 12), chromeMat);
-      frontLeg.position.set(sx, -0.765, topZ + 0.83);
-      // Regatones de goma negra antideslizante (base en y = -0.92)
-      const tipRear = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.038, 0.065, 12), tipMat);
-      tipRear.position.set(sx, -0.888, topZ - 0.25);
-      const tipFront = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.038, 0.065, 12), tipMat);
-      tipFront.position.set(sx, -0.888, topZ + 0.83);
+      const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.17, 12), chromeMat);
+      frontLeg.position.set(sx, -0.565, topZ + 0.60);
+      // Regatones de goma negra antideslizante (base en y = -0.68)
+      const tipRear = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.055, 12), tipMat);
+      tipRear.position.set(sx, -0.652, topZ - 0.18);
+      const tipFront = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.055, 12), tipMat);
+      tipFront.position.set(sx, -0.652, topZ + 0.60);
 
       stepStoolGroup.add(rearLeg, midPost, sideBar, frontBend, frontLeg, tipRear, tipFront);
     });
@@ -849,7 +849,7 @@
     // Travesaño horizontal central entre ambos marcos
     const crossTube = new THREE.Mesh(new THREE.CylinderGeometry(tubeR * 0.9, tubeR * 0.9, legX * 2, 12), chromeMat);
     crossTube.rotation.z = Math.PI / 2;
-    crossTube.position.set(0, lowY - 0.05, topZ + 0.08);
+    crossTube.position.set(0, lowY - 0.04, topZ + 0.05);
     stepStoolGroup.add(crossTube);
 
     setupScene.add(stepStoolGroup);
@@ -998,7 +998,7 @@
         if (useStepStool) {
           stepStoolGroup.position.set(0, -2.05, 0);
           stepStoolGroup.rotation.set(0, preset.pa ? Math.PI : 0, 0);
-          gridHelper.position.y = -2.98;
+          gridHelper.position.y = -2.74;
         } else {
           gridHelper.position.y = -2.06;
         }
@@ -1008,7 +1008,7 @@
       standGroup.visible = isStitch;
       if (isStitch) {
         standGroup.rotation.set(0, azRad, 0);
-        standGroup.position.set(0, stepStoolGroup.visible ? -0.92 : 0, 0);
+        standGroup.position.set(0, stepStoolGroup.visible ? -0.68 : 0, 0);
       }
       stitchSegFrames.forEach((f, idx) => {
         f.visible = isStitch;
