@@ -786,6 +786,74 @@
 
     setupScene.add(tableGroup);
 
+    // ================= ESCALÓN CLÍNICO DE 2 PELDAÑOS (EXTREMIDAD INFERIOR EN ESTATIVO) =================
+    // Basado en foto real: estructura tubular cromada con patas delanteras curvas, regatones de goma negra
+    // y 2 peldaños con marco metálico y superficie antideslizante negra.
+    // Superficie del último peldaño (superior) en y = 0 local; base de regatones en el suelo en y = -0.92 local.
+    const stepStoolGroup = new THREE.Group();
+    stepStoolGroup.visible = false;
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.85 });
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92, metalness: 0.04 });
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.88, metalness: 0.05 });
+
+    const stW = 1.08;
+    const stD = 0.58;
+    const topZ = -0.05;
+    const lowZ = 0.52;
+    const lowY = -0.46;
+    const legX = 0.49;
+    const tubeR = 0.026;
+
+    // Peldaño superior (último peldaño, donde se para el paciente en y = 0)
+    const topRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.072, stD), chromeMat);
+    topRim.position.set(0, -0.036, topZ);
+    const topTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.07, 0.016, stD - 0.07), treadMat);
+    topTread.position.set(0, 0.002, topZ);
+    stepStoolGroup.add(topRim, topTread);
+
+    // Peldaño inferior (primer peldaño en y = -0.46)
+    const lowRim = new THREE.Mesh(new THREE.BoxGeometry(stW, 0.072, stD), chromeMat);
+    lowRim.position.set(0, lowY - 0.036, lowZ);
+    const lowTread = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.07, 0.016, stD - 0.07), treadMat);
+    lowTread.position.set(0, lowY + 0.002, lowZ);
+    stepStoolGroup.add(lowRim, lowTread);
+
+    // Estructura tubular cromada lateral (izquierda y derecha) + patas delanteras curvas + regatones negros
+    [-legX, legX].forEach((sx) => {
+      // Pata trasera vertical
+      const rearLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.82, 12), chromeMat);
+      rearLeg.position.set(sx, -0.47, topZ - 0.25);
+      // Poste intermedio (frente del peldaño superior)
+      const midPost = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.45, 12), chromeMat);
+      midPost.position.set(sx, -0.28, topZ + 0.25);
+      // Barra lateral inferior horizontal
+      const sideBar = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.94, 12), chromeMat);
+      sideBar.rotation.x = Math.PI / 2;
+      sideBar.position.set(sx, lowY - 0.05, topZ + 0.22);
+      // Curva delantera de la pata frontal (cuarto de toro)
+      const frontBend = new THREE.Mesh(new THREE.TorusGeometry(0.14, tubeR, 10, 14, Math.PI / 2), chromeMat);
+      frontBend.rotation.y = Math.PI / 2;
+      frontBend.position.set(sx, lowY - 0.19, topZ + 0.69);
+      // Tramo vertical inferior de la pata frontal
+      const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, 0.23, 12), chromeMat);
+      frontLeg.position.set(sx, -0.765, topZ + 0.83);
+      // Regatones de goma negra antideslizante (base en y = -0.92)
+      const tipRear = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.038, 0.065, 12), tipMat);
+      tipRear.position.set(sx, -0.888, topZ - 0.25);
+      const tipFront = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.038, 0.065, 12), tipMat);
+      tipFront.position.set(sx, -0.888, topZ + 0.83);
+
+      stepStoolGroup.add(rearLeg, midPost, sideBar, frontBend, frontLeg, tipRear, tipFront);
+    });
+
+    // Travesaño horizontal central entre ambos marcos
+    const crossTube = new THREE.Mesh(new THREE.CylinderGeometry(tubeR * 0.9, tubeR * 0.9, legX * 2, 12), chromeMat);
+    crossTube.rotation.z = Math.PI / 2;
+    crossTube.position.set(0, lowY - 0.05, topZ + 0.08);
+    stepStoolGroup.add(crossTube);
+
+    setupScene.add(stepStoolGroup);
+
     // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
     const stitchSegFrames = [];
     for (let sIdx = 0; sIdx < 3; sIdx += 1) {
@@ -908,20 +976,39 @@
         const tableTopY = wTarget.y - detDist + 0.075;
         tableGroup.visible = true;
         tableGroup.position.set(0, tableTopY, 0);
+        stepStoolGroup.visible = false;
         gridHelper.position.y = tableTopY - 1.81;
       } else {
         roomTransformGroup.quaternion.identity();
         roomTransformGroup.position.set(0, 0, 0);
         roomTransformGroup.updateMatrixWorld(true);
         tableGroup.visible = false;
-        gridHelper.position.y = -2.06;
+
+        // Mostrar escalón de 2 peldaños en radiografías de extremidad inferior de pie (paciente en último peldaño)
+        const pid = (proj && proj.id) || "";
+        const pph = (proj && proj.phantom) || "";
+        const useStepStool =
+          pid === "stitch-eeii" ||
+          pid === "rodilla-ap" ||
+          pid === "rodilla-rosenberg" ||
+          pph === "long_legs_ap" ||
+          pph === "knee_ap";
+
+        stepStoolGroup.visible = useStepStool;
+        if (useStepStool) {
+          stepStoolGroup.position.set(0, -2.05, 0);
+          stepStoolGroup.rotation.set(0, preset.pa ? Math.PI : 0, 0);
+          gridHelper.position.y = -2.98;
+        } else {
+          gridHelper.position.y = -2.06;
+        }
       }
 
       // Mostrar aditamento GE Long-Length Patient Stand + 3 segmentos solapados en modo Auto-Image Paste
       standGroup.visible = isStitch;
       if (isStitch) {
         standGroup.rotation.set(0, azRad, 0);
-        standGroup.position.set(0, 0, 0);
+        standGroup.position.set(0, stepStoolGroup.visible ? -0.92 : 0, 0);
       }
       stitchSegFrames.forEach((f, idx) => {
         f.visible = isStitch;
