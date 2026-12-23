@@ -510,8 +510,8 @@
     setupPivot.add(setupSkelWrap);
     roomTransformGroup.add(setupPivot);
 
-    // Rig visual del Tubo RX OTS + Haz colimado + Detector/Bucky (escala real 1:1)
-    const rigGroup = new THREE.Group();
+    // Rig visual desacoplado en espacio mundo (Tubo OTS, Haz colimado y Detector/Bucky independientes)
+    // Así el detector permanece SIEMPRE estrictamente vertical (Wallstand) u horizontal (Mesa), jamás inclinado.
     const tubeMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.5 });
     const colMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 });
     const tubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.42), tubeMat);
@@ -520,9 +520,10 @@
     const tubeGroup = new THREE.Group();
     tubeGroup.add(tubeHousing);
     tubeGroup.add(collimator);
-    rigGroup.add(tubeGroup);
+    setupScene.add(tubeGroup);
 
-    // Pirámide rectangular unitaria (base 1×1 en z=-0.5, vértice en z=+0.5 hacia el tubo)
+    // Grupo del haz colimado + rayo central (orientado entre la cara del colimador y el centro del detector)
+    const beamGroup = new THREE.Group();
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xfacc15,
       transparent: true,
@@ -534,9 +535,8 @@
     beamGeo.rotateY(Math.PI / 4);
     beamGeo.rotateX(Math.PI / 2);
     const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-    rigGroup.add(beamMesh);
+    beamGroup.add(beamMesh);
 
-    // Línea del rayo central (actualizada dinámicamente entre colimador y detector)
     const rayGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(0, 0, 1),
       new THREE.Vector3(0, 0, -1)
@@ -545,22 +545,22 @@
       rayGeo,
       new THREE.LineBasicMaterial({ color: 0xfacc15 })
     );
-    rigGroup.add(rayLine);
+    beamGroup.add(rayLine);
+    setupScene.add(beamGroup);
 
-    // Detector / Bucky unitario 1×1 (escalado por detW × detH reales)
+    // Detector / Bucky unitario 1×1 (independiente del ángulo cráneo-caudal del tubo)
     const detMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 0.025),
+      new THREE.BoxGeometry(1, 1, 0.028),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x065f46, emissiveIntensity: 0.65, roughness: 0.45 })
     );
     const detFrame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.028)),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.032)),
       new THREE.LineBasicMaterial({ color: 0x10b981 })
     );
     const detGroup = new THREE.Group();
     detGroup.add(detMesh);
     detGroup.add(detFrame);
-    rigGroup.add(detGroup);
-    roomTransformGroup.add(rigGroup);
+    setupScene.add(detGroup);
 
     // ================= PANEL DERECHO: RADIOGRAFÍA DRR EN WEBGL =================
     clearNode(radHost);
@@ -762,8 +762,8 @@
     // Estructura metálica blanca en H (2 columnas + travesaño longitudinal central + 2 pies transversales)
     const legZ = 1.68;
     [-legZ, legZ].forEach((lz) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.48, 0.13), tblFrameMat);
-      col.position.set(0, -0.80, lz);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.43, 0.13), tblFrameMat);
+      col.position.set(0, -0.825, lz);
       const footBar = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.10, 0.11), tblFrameMat);
       footBar.position.set(0, -1.50, lz);
       tableGroup.add(col, footBar);
@@ -853,7 +853,9 @@
 
     setupScene.add(stepStoolGroup);
 
-    // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
+    // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching (siempre verticales sobre el detector)
+    const stitchFramesGroup = new THREE.Group();
+    setupScene.add(stitchFramesGroup);
     const stitchSegFrames = [];
     for (let sIdx = 0; sIdx < 3; sIdx += 1) {
       const f = new THREE.LineSegments(
@@ -861,8 +863,51 @@
         new THREE.LineBasicMaterial({ color: sIdx === 1 ? 0x10b981 : 0x38bdf8 })
       );
       f.visible = false;
-      rigGroup.add(f);
+      stitchFramesGroup.add(f);
       stitchSegFrames.push(f);
+    }
+
+    // Helper exacto de extensión del paciente (huesos + silueta blanda) a lo largo de cualquier eje en espacio mundo
+    const _bbCorner = new THREE.Vector3();
+    const _bbCenter = new THREE.Vector3();
+    const _bbDiff = new THREE.Vector3();
+    const UP_Y = new THREE.Vector3(0, 1, 0);
+
+    function getPatientExtentAlongAxis(rootObj, axisDir, targetPos, max3dDist) {
+      let minP = Infinity;
+      let maxP = -Infinity;
+      if (modelLoaded) {
+        rootObj.traverse((obj) => {
+          if (!obj.isMesh || !obj.visible || !obj.geometry) return;
+          if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+          const bb = obj.geometry.boundingBox;
+          if (!bb || bb.isEmpty()) return;
+
+          if (max3dDist > 0 && targetPos) {
+            bb.getCenter(_bbCenter).applyMatrix4(obj.matrixWorld);
+            if (_bbCenter.distanceTo(targetPos) > max3dDist) return;
+          }
+
+          const xs = [bb.min.x, bb.max.x];
+          const ys = [bb.min.y, bb.max.y];
+          const zs = [bb.min.z, bb.max.z];
+          for (let ix = 0; ix < 2; ix += 1) {
+            for (let iy = 0; iy < 2; iy += 1) {
+              for (let iz = 0; iz < 2; iz += 1) {
+                _bbCorner.set(xs[ix], ys[iy], zs[iz]).applyMatrix4(obj.matrixWorld);
+                const p = _bbCorner.dot(axisDir);
+                if (p < minP) minP = p;
+                if (p > maxP) maxP = p;
+              }
+            }
+          }
+        });
+      }
+      if (!Number.isFinite(minP)) {
+        const ref = targetPos ? targetPos.dot(axisDir) : 0;
+        return { min: ref - 0.36, max: ref + 0.36 };
+      }
+      return { min: minP, max: maxP };
     }
 
     // Canvas auxiliar para desenfoque geométrico MTF (foco 0.6/1.2 mm + pitch 200 µm)
@@ -922,51 +967,42 @@
       drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
       drrCam.lookAt(tx, ty, tz);
 
-      // Posicionar rig 3D en escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
-      const bodyFactor = Math.max(0.72, Math.min(1.4, Number(simState && simState.bodyFactor) || 1.0));
+      // Escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
       const sidCm = Math.max(80, Number(simState.sid) || 100);
       const sidU = sidCm / 41.5;
-      const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
       const colW = preset.colW || 0.8;
       const colH = preset.colH || 0.9;
       const isStitch = Boolean(preset.stitching);
       const activeMode = (simState && simState.mode) || (proj && proj.mode) || (preset.table ? "Table_Free" : "Wallstand");
-      const isTable = !isStitch && activeMode === "Table_Free" && (proj && proj.id !== "mano-pa" && proj.id !== "codo-ped");
+      const isIsolatedLimb = Boolean(proj && (proj.id === "mano-pa" || proj.id === "codo-ped"));
+      const isTable = !isStitch && activeMode === "Table_Free" && !isIsolatedLimb;
+
       // En Mesa Móvil (politrauma/decúbito) las tomas PA pasan a supino AP con tubo cenital apuntando abajo
       const usePa = isTable ? false : Boolean(preset.pa);
-      const tubeDir = usePa ? dir.clone().negate() : dir.clone();
-      const tubeDist = Math.max(1.1, sidU - detDist);
+      const localTubeDir = usePa ? dir.clone().negate() : dir.clone();
 
-      rigGroup.position.set(tx, ty, tz);
-      rigGroup.lookAt(tx + tubeDir.x, ty + tubeDir.y, tz + tubeDir.z);
-
-      tubeGroup.position.set(0, 0, tubeDist);
-      detGroup.position.set(0, 0, -detDist);
       const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
       const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
       detGroup.scale.set(fpdW, fpdH, 1);
 
-      // Orientación de sala: bipedestación (Wallstand / GE Long-Length Stand) vs decúbito (Mesa Móvil)
+      // 1. Orientar paciente (bipedestación vs decúbito en Mesa Móvil) y actualizar matrices mundo
       if (isTable) {
         const tableLat =
           preset.tableLateral || (azimDeg === 90 ? "left" : azimDeg === -90 ? "right" : null);
         const basis = new THREE.Matrix4();
         if (tableLat === "left") {
-          // Decúbito lateral izquierdo: +X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> -X
           basis.makeBasis(
             new THREE.Vector3(0, 1, 0),
             new THREE.Vector3(0, 0, -1),
             new THREE.Vector3(-1, 0, 0)
           );
         } else if (tableLat === "right") {
-          // Decúbito lateral derecho: -X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> +X
           basis.makeBasis(
             new THREE.Vector3(0, -1, 0),
             new THREE.Vector3(0, 0, -1),
             new THREE.Vector3(1, 0, 0)
           );
         } else {
-          // Decúbito supino: +X -> +X, +Y (cabeza) -> -Z, +Z (anterior/tubo) -> +Y (arriba)
           basis.makeBasis(
             new THREE.Vector3(1, 0, 0),
             new THREE.Vector3(0, 0, -1),
@@ -975,18 +1011,46 @@
         }
         roomTransformGroup.quaternion.setFromRotationMatrix(basis);
         roomTransformGroup.position.set(0, 0, 0);
-        roomTransformGroup.updateMatrixWorld(true);
-
-        const wTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
-        const tableTopY = wTarget.y - detDist + 0.075;
-        tableGroup.visible = true;
-        tableGroup.position.set(0, tableTopY, 0);
-        stepStoolGroup.visible = false;
-        gridHelper.position.y = tableTopY - 1.81;
       } else {
         roomTransformGroup.quaternion.identity();
         roomTransformGroup.position.set(0, 0, 0);
-        roomTransformGroup.updateMatrixWorld(true);
+      }
+      roomTransformGroup.updateMatrixWorld(true);
+
+      const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
+      const worldTubeDir = localTubeDir.clone().applyQuaternion(roomTransformGroup.quaternion).normalize();
+
+      let detCenterWorld = new THREE.Vector3();
+      let detNormal = new THREE.Vector3(0, 0, 1);
+
+      // 2. Posicionar Mesa / Estativo / Detector estrictamente sin intersecciones (Box3 real del paciente)
+      if (isTable) {
+        // Garantizar que el tubo siempre apunte desde arriba hacia la mesa (sin pasar bajo el tablero)
+        if (worldTubeDir.y < 0.35) {
+          worldTubeDir.y = 0.35;
+          worldTubeDir.normalize();
+        }
+        const yExt = getPatientExtentAlongAxis(setupPivot, UP_Y, worldTarget, 0);
+        const tableTopY = yExt.min - 0.015;
+        tableGroup.visible = true;
+        tableGroup.position.set(0, tableTopY, 0);
+        stepStoolGroup.visible = false;
+        standGroup.visible = false;
+        gridHelper.position.y = tableTopY - 1.81;
+
+        // Detector estrictamente HORIZONTAL bajo el tablero radiolúcido (nunca inclinado ni tocando mesa/paciente)
+        const detPlaneY = tableTopY - 0.082;
+        detNormal.set(0, 1, 0);
+        const tDet = (detPlaneY - worldTarget.y) / Math.max(0.35, worldTubeDir.y);
+        detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
+        detCenterWorld.y = detPlaneY;
+        detCenterWorld.x = Math.max(-0.55, Math.min(0.55, detCenterWorld.x));
+        detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+
+        detGroup.position.copy(detCenterWorld);
+        detGroup.up.set(0, 0, -1);
+        detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+      } else {
         tableGroup.visible = false;
 
         // Mostrar escalón de 2 peldaños en radiografías de extremidad inferior de pie (paciente en último peldaño)
@@ -1002,44 +1066,89 @@
         stepStoolGroup.visible = useStepStool;
         if (useStepStool) {
           stepStoolGroup.position.set(0, -2.05, 0);
-          stepStoolGroup.rotation.set(0, preset.pa ? Math.PI : 0, 0);
+          stepStoolGroup.rotation.set(0, usePa ? Math.PI : 0, 0);
           gridHelper.position.y = -2.74;
         } else {
           gridHelper.position.y = -2.06;
         }
+
+        // Detector estrictamente VERTICAL (normal horizontal en XZ, jamás inclinado por angulación del tubo)
+        detNormal.set(worldTubeDir.x, 0, worldTubeDir.z);
+        if (detNormal.lengthSq() < 1e-4) detNormal.set(0, 0, 1);
+        detNormal.normalize();
+
+        const patExt = getPatientExtentAlongAxis(setupPivot, detNormal, worldTarget, isIsolatedLimb ? 0.45 : 0);
+        let detPlaneOffset = patExt.min - 0.048;
+
+        // Aditamento GE Long-Length Patient Stand en modo Auto-Image Paste (siempre detrás del paciente, sin atravesarlo)
+        standGroup.visible = isStitch;
+        if (isStitch) {
+          const standPanelOffset = Math.min(-0.36, patExt.min - 0.04);
+          const extraShift = standPanelOffset - (-0.36); // <= 0 si el paciente es robusto o lateral
+          standGroup.rotation.set(0, azRad, 0);
+          standGroup.position.set(
+            detNormal.x * extraShift,
+            useStepStool ? -0.68 : 0,
+            detNormal.z * extraShift
+          );
+          // FPD del Wallstand detrás del panel acrílico del aditamento GE
+          detPlaneOffset = standPanelOffset - 0.095;
+        }
+
+        const denom = Math.max(0.32, worldTubeDir.dot(detNormal));
+        const tDet = (detPlaneOffset - worldTarget.dot(detNormal)) / denom;
+        detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
+        // Evitar que el borde inferior del detector atraviese el piso de la sala
+        const minDetY = gridHelper.position.y + fpdH / 2 + 0.05;
+        if (detCenterWorld.y < minDetY) detCenterWorld.y = minDetY;
+
+        detGroup.position.copy(detCenterWorld);
+        detGroup.up.set(0, 1, 0);
+        detGroup.lookAt(detCenterWorld.clone().add(detNormal));
       }
 
-      // Mostrar aditamento GE Long-Length Patient Stand + 3 segmentos solapados en modo Auto-Image Paste
-      standGroup.visible = isStitch;
+      // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
+      stitchFramesGroup.visible = isStitch;
       if (isStitch) {
-        standGroup.rotation.set(0, azRad, 0);
-        standGroup.position.set(0, stepStoolGroup.visible ? -0.68 : 0, 0);
+        stitchFramesGroup.position.copy(detCenterWorld);
+        stitchFramesGroup.quaternion.copy(detGroup.quaternion);
       }
       stitchSegFrames.forEach((f, idx) => {
         f.visible = isStitch;
         if (isStitch) {
-          f.position.set(0, (1 - idx) * (FPD_SIZE_U * 0.78), -detDist + 0.02);
+          f.position.set(0, (1 - idx) * (FPD_SIZE_U * 0.78), 0.02);
         }
       });
 
-      const beamStartZ = tubeDist - 0.30;
-      const beamEndZ = -detDist + 0.015;
-      const totalBeamLen = Math.max(0.2, beamStartZ - beamEndZ);
-      beamMesh.scale.set(colW, isStitch ? fpdH * 0.95 : colH, totalBeamLen);
-      beamMesh.position.set(0, 0, (beamStartZ + beamEndZ) / 2);
+      // 3. Posicionar Tubo OTS a distancia SID 1:1 exacta + Haz colimado desde colimador hasta detector
+      const tubePosWorld = detCenterWorld.clone().addScaledVector(worldTubeDir, sidU);
+      const safeUp = Math.abs(worldTubeDir.y) > 0.95
+        ? new THREE.Vector3(0, 0, -1)
+        : new THREE.Vector3(0, 1, 0);
 
-      // Actualizar línea del rayo central entre colimador y detector
+      tubeGroup.position.copy(tubePosWorld);
+      tubeGroup.up.copy(safeUp);
+      tubeGroup.lookAt(tubePosWorld.clone().add(worldTubeDir));
+
+      const colFaceWorld = tubePosWorld.clone().addScaledVector(worldTubeDir, -0.30);
+      const beamMid = colFaceWorld.clone().add(detCenterWorld).multiplyScalar(0.5);
+      const beamLen = Math.max(0.2, colFaceWorld.distanceTo(detCenterWorld));
+
+      beamGroup.position.copy(beamMid);
+      beamGroup.up.copy(safeUp);
+      beamGroup.lookAt(colFaceWorld);
+      beamMesh.scale.set(colW, isStitch ? fpdH * 0.95 : colH, beamLen);
+      beamMesh.position.set(0, 0, 0);
+
       const rayPos = rayLine.geometry.attributes.position;
-      rayPos.setXYZ(0, 0, 0, beamStartZ);
-      rayPos.setXYZ(1, 0, 0, beamEndZ);
+      rayPos.setXYZ(0, 0, 0, beamLen / 2);
+      rayPos.setXYZ(1, 0, 0, -beamLen / 2);
       rayPos.needsUpdate = true;
 
-      // Encuadrar cámara orbital en plano general amplio mostrando paciente, estativo/mesa y tubo OTS a SID real
+      // 4. Encuadrar cámara orbital en plano general amplio mostrando paciente, estativo/mesa y tubo OTS a SID real
       const presetKey = (proj.id || "") + "|" + preset.label + "|" + activeMode;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
-        const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);
-        const worldTubeDir = tubeDir.clone().applyQuaternion(roomTransformGroup.quaternion).normalize();
         const camAim = worldTarget.clone().addScaledVector(worldTubeDir, sidU * 0.24);
         controls.target.copy(camAim);
         const orbitDist = isStitch
@@ -1054,12 +1163,11 @@
             camAim.z + orbitDist * 0.62
           );
         } else {
-          // Vista lateral-oblicua para apreciar claramente la distancia real SID entre estativo y tubo OTS
-          const sideVec = new THREE.Vector3(-worldTubeDir.z, 0, worldTubeDir.x).normalize();
+          const sideVec = new THREE.Vector3(-detNormal.z, 0, detNormal.x).normalize();
           setupCam.position.set(
-            camAim.x + sideVec.x * orbitDist * 0.84 + worldTubeDir.x * orbitDist * 0.34,
+            camAim.x + sideVec.x * orbitDist * 0.84 + detNormal.x * orbitDist * 0.34,
             camAim.y + orbitDist * 0.20,
-            camAim.z + sideVec.z * orbitDist * 0.84 + worldTubeDir.z * orbitDist * 0.34
+            camAim.z + sideVec.z * orbitDist * 0.84 + detNormal.z * orbitDist * 0.34
           );
         }
         controls.update();
