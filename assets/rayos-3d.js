@@ -929,7 +929,12 @@
       const detDist = (preset.detDist || 0.36) * (0.72 + 0.28 * bodyFactor);
       const colW = preset.colW || 0.8;
       const colH = preset.colH || 0.9;
-      const tubeDir = preset.pa ? dir.clone().negate() : dir.clone();
+      const isStitch = Boolean(preset.stitching);
+      const activeMode = (simState && simState.mode) || (proj && proj.mode) || (preset.table ? "Table_Free" : "Wallstand");
+      const isTable = !isStitch && activeMode === "Table_Free" && (proj && proj.id !== "mano-pa" && proj.id !== "codo-ped");
+      // En Mesa Móvil (politrauma/decúbito) las tomas PA pasan a supino AP con tubo cenital apuntando abajo
+      const usePa = isTable ? false : Boolean(preset.pa);
+      const tubeDir = usePa ? dir.clone().negate() : dir.clone();
       const tubeDist = Math.max(1.1, sidU - detDist);
 
       rigGroup.position.set(tx, ty, tz);
@@ -937,23 +942,23 @@
 
       tubeGroup.position.set(0, 0, tubeDist);
       detGroup.position.set(0, 0, -detDist);
-      const isStitch = Boolean(preset.stitching);
-      const isTable = Boolean(preset.table) && !isStitch;
       const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
       const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
       detGroup.scale.set(fpdW, fpdH, 1);
 
       // Orientación de sala: bipedestación (Wallstand / GE Long-Length Stand) vs decúbito (Mesa Móvil)
       if (isTable) {
+        const tableLat =
+          preset.tableLateral || (azimDeg === 90 ? "left" : azimDeg === -90 ? "right" : null);
         const basis = new THREE.Matrix4();
-        if (preset.tableLateral === "left") {
+        if (tableLat === "left") {
           // Decúbito lateral izquierdo: +X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> -X
           basis.makeBasis(
             new THREE.Vector3(0, 1, 0),
             new THREE.Vector3(0, 0, -1),
             new THREE.Vector3(-1, 0, 0)
           );
-        } else if (preset.tableLateral === "right") {
+        } else if (tableLat === "right") {
           // Decúbito lateral derecho: -X (tubo) -> +Y (arriba), +Y (cabeza) -> -Z, +Z (anterior) -> +X
           basis.makeBasis(
             new THREE.Vector3(0, -1, 0),
@@ -1030,7 +1035,7 @@
       rayPos.needsUpdate = true;
 
       // Encuadrar cámara orbital en plano general amplio mostrando paciente, estativo/mesa y tubo OTS a SID real
-      const presetKey = (proj.id || "") + "|" + preset.label;
+      const presetKey = (proj.id || "") + "|" + preset.label + "|" + activeMode;
       if (resetOrbit || presetKey !== lastPresetKey) {
         lastPresetKey = presetKey;
         const worldTarget = new THREE.Vector3(tx, ty, tz).applyMatrix4(roomTransformGroup.matrixWorld);

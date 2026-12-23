@@ -1707,27 +1707,35 @@
       // ==================== BANDA 3: CONSOLA XR646 (MODO + AEC 3 CÁMARAS + DEI + SLIDERS) ====================
       const simCard = el("section", "rg-console-strip");
 
-      const xrMode = simState.mode || proj.mode || "Wallstand";
-      const isTableFree = xrMode === "Table_Free";
-      const isAutoPaste = xrMode === "Auto_Image_Paste";
+      const isAutoPaste = (proj.mode || "") === "Auto_Image_Paste";
+      const isTableFreeNow = () => (simState.mode || proj.mode || "Wallstand") === "Table_Free";
 
-      // Barra de modo de sala + rejilla + AEC 3 cámaras (L / C / R)
+      // Barra de modo de sala (Estativo ⇄ Mesa Móvil) + rejilla + AEC 3 cámaras (L / C / R)
       const modeBar = el("div", "rg-xr-modebar");
       const modePills = el("div", "rg-mode-pills");
-      const modeBadgeClass = isAutoPaste
-        ? "rg-mode-badge mode-paste"
-        : isTableFree
-          ? "rg-mode-badge mode-table"
-          : "rg-mode-badge mode-wallstand";
-      const modeBadgeText = isAutoPaste
-        ? "📏 Auto Image Paste (GE Long-Length Stand · 180 cm)"
-        : isTableFree
-          ? "🛏️ Mesa Libre (Table_Free · Sin Bucky / Sin AEC)"
-          : "🖥️ Wallstand Digital 5136848-2 (Estativo Mural)";
-      modePills.appendChild(el("span", modeBadgeClass, modeBadgeText));
 
-      const gridText = simState.grid === "None" ? "Sin rejilla" : "Rejilla " + (simState.grid || "13:1");
-      modePills.appendChild(el("span", "rg-grid-chip", gridText));
+      let btnModeWall = null;
+      let btnModeTable = null;
+      if (isAutoPaste) {
+        modePills.appendChild(
+          el("span", "rg-mode-badge mode-paste", "📏 Auto Image Paste (GE Long-Length Stand · 180 cm)")
+        );
+      } else {
+        const modeSwitch = el("div", "rg-mode-switch");
+        btnModeWall = el("button", "rg-mode-opt", "🖥️ Estativo (De pie)");
+        btnModeWall.type = "button";
+        btnModeWall.title = "Wallstand Digital 5136848-2 con rejilla 13:1 y AEC 3 cámaras";
+        btnModeTable = el("button", "rg-mode-opt", "🛏️ Mesa Móvil (Recostado / Politrauma)");
+        btnModeTable.type = "button";
+        btnModeTable.title = "Mesa móvil radiolúcida sin Bucky ni AEC (técnica manual)";
+        modeSwitch.appendChild(btnModeWall);
+        modeSwitch.appendChild(btnModeTable);
+        modePills.appendChild(modeSwitch);
+      }
+
+      const gridChip = el("button", "rg-grid-chip", "");
+      gridChip.type = "button";
+      modePills.appendChild(gridChip);
 
       const segChip = isAutoPaste && Array.isArray(simState.segmentMas)
         ? el("span", "rg-seg-chip", "")
@@ -1740,27 +1748,65 @@
       ["L", "C", "R"].forEach((ch) => {
         const b = el("button", "rg-aec-btn", ch);
         b.type = "button";
-        b.disabled = isTableFree;
-        b.title = isTableFree ? "AEC no disponible en Mesa Libre" : "Cámara AEC " + ch;
         aecBtns[ch] = b;
         aecGroup.appendChild(b);
       });
       const aecStateBtn = el("button", "rg-aec-state", "");
       aecStateBtn.type = "button";
-      aecStateBtn.disabled = isTableFree;
       aecGroup.appendChild(aecStateBtn);
 
       modeBar.appendChild(modePills);
       modeBar.appendChild(aecGroup);
       simCard.appendChild(modeBar);
 
-      function syncAecUi() {
+      // Aviso clínico adaptativo cuando se cambia la modalidad respecto al estado del paciente
+      const adaptTip = el("div", "rg-adapt-tip hidden", "");
+      simCard.appendChild(adaptTip);
+
+      function getClinicalAdaptMessage() {
+        const curMode = simState.mode || proj.mode || "Wallstand";
+        const defaultMode = proj.mode || "Wallstand";
+        if (isAutoPaste) return "";
+        if (curMode === "Table_Free" && defaultMode === "Wallstand") {
+          if (proj.phantom === "pelvis") {
+            return "🛏️ Adaptación Politrauma / Decúbito (Mesa Móvil · Sin Bucky/AEC): técnica manual. Ante sospecha de fractura de cadera o pelvis, NO rotar internamente las piernas; usar rejilla portátil 8:1 centrada perpendicular.";
+          }
+          if (proj.phantom === "chest_pa" || proj.phantom === "chest_lat") {
+            return "🛏️ Adaptación Decúbito / Camilla (Mesa Móvil · Sin Bucky/AEC): pasa a proyección AP manual (SID ~110 cm). Registrar siempre 'AP' y DFI real por magnificación cardíaca.";
+          }
+          if (proj.phantom === "spine_ap" || proj.phantom === "spine_lat") {
+            return "🛏️ Adaptación Politrauma / Decúbito (Mesa Móvil · Sin Bucky/AEC): inmovilización estricta, exposición manual con rejilla portátil 8:1 y rayo estrictamente perpendicular para evitar grid cutoff.";
+          }
+          return "🛏️ Adaptación en Mesa Móvil (Paciente que no puede mantenerse de pie): AEC deshabilitado (exposición manual). Ajusta rejilla portátil (8:1 o sin rejilla) y DFI a 100–110 cm.";
+        }
+        if (curMode === "Wallstand" && defaultMode === "Table_Free") {
+          return "🖥️ Adaptación en Estativo Mural (Wallstand 5136848-2): rejilla 13:1 y AEC de 3 cámaras habilitados para paciente colaborador en bipedestación.";
+        }
+        return "";
+      }
+
+      function syncModeAndAecUi() {
+        const tf = isTableFreeNow();
+        if (btnModeWall && btnModeTable) {
+          btnModeWall.classList.toggle("is-active", !tf);
+          btnModeTable.classList.toggle("is-active", tf);
+        }
+        gridChip.textContent = simState.grid === "None" ? "Sin rejilla" : "Rejilla " + (simState.grid || "13:1");
+        gridChip.disabled = !tf;
+        gridChip.title = tf
+          ? "Haz clic para alternar entre Sin rejilla y Rejilla portátil 8:1 en Mesa Móvil"
+          : "Rejilla fija 13:1 del Wallstand Digital";
+        gridChip.classList.toggle("is-clickable", tf);
+
         const activeList = Array.isArray(simState.aecChambers) ? simState.aecChambers : [];
         ["L", "C", "R"].forEach((ch) => {
-          aecBtns[ch].classList.toggle("is-active", !isTableFree && simState.aecActive && activeList.includes(ch));
+          aecBtns[ch].disabled = tf;
+          aecBtns[ch].title = tf ? "AEC no disponible en Mesa Móvil" : "Cámara AEC " + ch;
+          aecBtns[ch].classList.toggle("is-active", !tf && simState.aecActive && activeList.includes(ch));
         });
+        aecStateBtn.disabled = tf;
         aecStateBtn.classList.remove("is-on", "is-disabled");
-        if (isTableFree) {
+        if (tf) {
           aecStateBtn.classList.add("is-disabled");
           aecStateBtn.textContent = "SIN AEC · MANUAL";
         } else if (simState.aecActive && activeList.length > 0) {
@@ -1769,7 +1815,12 @@
         } else {
           aecStateBtn.textContent = "MANUAL (AEC OFF)";
         }
+
+        const msg = getClinicalAdaptMessage();
+        adaptTip.textContent = msg;
+        adaptTip.classList.toggle("hidden", !msg);
       }
+      const syncAecUi = syncModeAndAecUi;
 
       // Barra de Índice de Exposición y veredicto diagnóstico
       const eiBar = el("div", "rg-ei-bar");
@@ -1813,7 +1864,7 @@
       const masStep = optTech.mas < 3 ? 0.1 : optTech.mas < 15 ? 0.25 : 1;
 
       function applyAecAutoMas() {
-        if (isTableFree || !simState.aecActive) return;
+        if (isTableFreeNow() || !simState.aecActive) return;
         const optKvp = Math.max(40, Math.min(150, Number(optTech.kvp) || 75));
         const optMas = Math.max(0.25, Math.min(630, Number(optTech.mas) || 10));
         const optSid = Math.max(80, Number(proj.sid) || 100);
@@ -1836,9 +1887,9 @@
       });
       const slMas = makeSlider("mAs (DQE 68%)", masMin, masMax, masStep, simState.mas, "mAs", (v) => {
         simState.mas = v;
-        if (!isTableFree && simState.aecActive) {
+        if (!isTableFreeNow() && simState.aecActive) {
           simState.aecActive = false;
-          syncAecUi();
+          syncModeAndAecUi();
         }
         refreshSimulator();
       });
@@ -1852,35 +1903,74 @@
         refreshSimulator();
       });
 
-      if (!isTableFree) {
-        ["L", "C", "R"].forEach((ch) => {
-          aecBtns[ch].addEventListener("click", () => {
-            const list = Array.isArray(simState.aecChambers) ? simState.aecChambers.slice() : [];
-            const idx = list.indexOf(ch);
-            if (idx >= 0) list.splice(idx, 1);
-            else list.push(ch);
-            simState.aecChambers = list;
-            simState.aecActive = list.length > 0;
-            syncAecUi();
-            if (simState.aecActive) applyAecAutoMas();
-            refreshSimulator();
-          });
-        });
-        aecStateBtn.addEventListener("click", () => {
-          if (simState.aecActive) {
-            simState.aecActive = false;
-          } else {
-            if (!simState.aecChambers || simState.aecChambers.length === 0) {
-              simState.aecChambers = Array.isArray(proj.aec) && proj.aec.length ? proj.aec.slice() : ["C"];
-            }
-            simState.aecActive = true;
-            applyAecAutoMas();
+      function switchAcquisitionMode(nextMode) {
+        if (isAutoPaste) return;
+        simState.mode = nextMode;
+        if (nextMode === "Table_Free") {
+          simState.aecActive = false;
+          simState.aecChambers = [];
+          const thick = ["pelvis", "abdomen", "spine_ap", "spine_lat"].includes(proj.phantom);
+          simState.grid = thick ? "8:1" : "None";
+          if (simState.sid > 115) {
+            simState.sid = proj.phantom === "chest_pa" || proj.phantom === "chest_lat" ? 110 : 100;
+            slSid.inp.value = String(simState.sid);
+            slSid.valEl.textContent = simState.sid + " cm";
           }
-          syncAecUi();
+          slMas.valEl.textContent = simState.mas + " mAs";
+        } else {
+          simState.grid = "13:1";
+          simState.aecChambers = Array.isArray(proj.aec) && proj.aec.length ? proj.aec.slice() : ["C"];
+          simState.aecActive = true;
+          simState.sid = Number(proj.sid) || 100;
+          slSid.inp.value = String(simState.sid);
+          slSid.valEl.textContent = simState.sid + " cm";
+          applyAecAutoMas();
+        }
+        syncModeAndAecUi();
+        refreshSimulator();
+      }
+
+      if (btnModeWall && btnModeTable) {
+        btnModeWall.addEventListener("click", () => switchAcquisitionMode("Wallstand"));
+        btnModeTable.addEventListener("click", () => switchAcquisitionMode("Table_Free"));
+      }
+
+      gridChip.addEventListener("click", () => {
+        if (!isTableFreeNow()) return;
+        simState.grid = simState.grid === "8:1" ? "None" : "8:1";
+        syncModeAndAecUi();
+        refreshSimulator();
+      });
+
+      ["L", "C", "R"].forEach((ch) => {
+        aecBtns[ch].addEventListener("click", () => {
+          if (isTableFreeNow()) return;
+          const list = Array.isArray(simState.aecChambers) ? simState.aecChambers.slice() : [];
+          const idx = list.indexOf(ch);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(ch);
+          simState.aecChambers = list;
+          simState.aecActive = list.length > 0;
+          syncModeAndAecUi();
+          if (simState.aecActive) applyAecAutoMas();
           refreshSimulator();
         });
-      }
-      syncAecUi();
+      });
+      aecStateBtn.addEventListener("click", () => {
+        if (isTableFreeNow()) return;
+        if (simState.aecActive) {
+          simState.aecActive = false;
+        } else {
+          if (!simState.aecChambers || simState.aecChambers.length === 0) {
+            simState.aecChambers = Array.isArray(proj.aec) && proj.aec.length ? proj.aec.slice() : ["C"];
+          }
+          simState.aecActive = true;
+          applyAecAutoMas();
+        }
+        syncModeAndAecUi();
+        refreshSimulator();
+      });
+      syncModeAndAecUi();
 
       const formatAngle = (deg) => {
         if (deg > 0) return "+" + deg + "° Cef.";
