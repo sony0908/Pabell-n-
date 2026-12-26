@@ -916,6 +916,9 @@
     blurCanvas.height = DRR_H;
     const blurCtx = blurCanvas.getContext("2d");
 
+    let lastRealOidCm = 10;
+    let lastMagFactor = 1.08;
+
     function positionRigAndCameras(proj, simState, resetOrbit) {
       applyPoseAndIsolation(setupRig, proj, false);
       applyPoseAndIsolation(drrRig, proj, true);
@@ -932,7 +935,7 @@
       drrPivot.position.set(tx, ty, tz);
       drrSkelWrap.position.set(-tx, -ty, -tz);
 
-      // Rotación del fantoma (slider de rotación del usuario)
+      // Rotación del fantoma (rango completo 0°–360°)
       const rotRad = ((Number(simState.rotation) || 0) * Math.PI) / 180;
       setupPivot.rotation.set(0, rotRad, 0);
       drrPivot.rotation.set(0, rotRad, 0);
@@ -949,23 +952,12 @@
       const elRad = (elevDeg * Math.PI) / 180;
       const dist = 2.6;
 
-      // Vector unitario hacia la cámara DRR (lado del tubo en AP; en PA invertimos tubo en 3D)
+      // Vector unitario hacia el lado anterior (AP); en PA se invierte el eje tubo-detector
       const dir = new THREE.Vector3(
         Math.sin(azRad) * Math.cos(elRad),
         Math.sin(elRad),
         Math.cos(azRad) * Math.cos(elRad)
       ).normalize();
-
-      // Cámara DRR ortográfica encuadrada exactamente en la región
-      const span = preset.span;
-      const aspect = DRR_W / DRR_H;
-      drrCam.left = -span * aspect;
-      drrCam.right = span * aspect;
-      drrCam.top = span;
-      drrCam.bottom = -span;
-      drrCam.updateProjectionMatrix();
-      drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
-      drrCam.lookAt(tx, ty, tz);
 
       // Escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
       const sidCm = Math.max(80, Number(simState.sid) || 100);
@@ -977,15 +969,18 @@
       const isIsolatedLimb = Boolean(proj && (proj.id === "mano-pa" || proj.id === "codo-ped"));
       const isTable = !isStitch && activeMode === "Table_Free" && !isIsolatedLimb;
 
-      // En Mesa Móvil (politrauma/decúbito) las tomas PA pasan a supino AP con tubo cenital apuntando abajo
-      const usePa = isTable ? false : Boolean(preset.pa);
+      // Incidencia AP o PA seleccionable en vivo (pega cara posterior en AP o cara anterior en PA al estativo/mesa)
+      const usePa =
+        simState && (simState.incidence === "PA" || simState.incidence === "AP")
+          ? simState.incidence === "PA"
+          : Boolean(preset.pa);
       const localTubeDir = usePa ? dir.clone().negate() : dir.clone();
 
       const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
       const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
       detGroup.scale.set(fpdW, fpdH, 1);
 
-      // 1. Orientar paciente (bipedestación vs decúbito en Mesa Móvil) y actualizar matrices mundo
+      // 1. Orientar paciente (bipedestación vs decúbito supino/prono/lateral en Mesa Móvil)
       if (isTable) {
         const tableLat =
           preset.tableLateral || (azimDeg === 90 ? "left" : azimDeg === -90 ? "right" : null);
@@ -1002,7 +997,15 @@
             new THREE.Vector3(0, 0, -1),
             new THREE.Vector3(1, 0, 0)
           );
+        } else if (usePa) {
+          // Decúbito prono (PA en mesa): cara anterior pegada al tablero/detector, espalda hacia arriba (tubo)
+          basis.makeBasis(
+            new THREE.Vector3(-1, 0, 0),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(0, -1, 0)
+          );
         } else {
+          // Decúbito supino (AP en mesa): espalda pegada al tablero/detector, cara anterior hacia arriba (tubo)
           basis.makeBasis(
             new THREE.Vector3(1, 0, 0),
             new THREE.Vector3(0, 0, -1),
@@ -1022,16 +1025,17 @@
 
       let detCenterWorld = new THREE.Vector3();
       let detNormal = new THREE.Vector3(0, 0, 1);
+      let realOidU = 0.24;
 
-      // 2. Posicionar Mesa / Estativo / Detector estrictamente sin intersecciones (Box3 real del paciente)
+      // 2. Posicionar Mesa / Estativo / Detector pegado al máximo a la estructura sin intersecciones
       if (isTable) {
-        // Garantizar que el tubo siempre apunte desde arriba hacia la mesa (sin pasar bajo el tablero)
         if (worldTubeDir.y < 0.35) {
           worldTubeDir.y = 0.35;
           worldTubeDir.normalize();
         }
         const yExt = getPatientExtentAlongAxis(setupPivot, UP_Y, worldTarget, 0);
-        const tableTopY = yExt.min - 0.015;
+        // Pegar el tablero justo bajo la superficie más baja del paciente (~3 mm de holgura) para minimizar OID
+        const tableTopY = yExt.min - 0.008;
         tableGroup.visible = true;
         tableGroup.position.set(0, tableTopY, 0);
         stepStoolGroup.visible = false;
@@ -1046,6 +1050,8 @@
         detCenterWorld.y = detPlaneY;
         detCenterWorld.x = Math.max(-0.55, Math.min(0.55, detCenterWorld.x));
         detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+
+        realOidU = Math.max(0.05, worldTarget.y - detPlaneY);
 
         detGroup.position.copy(detCenterWorld);
         detGroup.up.set(0, 0, -1);
@@ -1078,21 +1084,23 @@
         detNormal.normalize();
 
         const patExt = getPatientExtentAlongAxis(setupPivot, detNormal, worldTarget, isIsolatedLimb ? 0.45 : 0);
-        let detPlaneOffset = patExt.min - 0.048;
+        // Pegar el estativo lo más cerca posible de la estructura anatómica (~6 mm de margen) para no magnificar
+        let detPlaneOffset = patExt.min - 0.015;
 
-        // Aditamento GE Long-Length Patient Stand en modo Auto-Image Paste (siempre detrás del paciente, sin atravesarlo)
+        // Aditamento GE Long-Length Patient Stand en modo Auto-Image Paste (pegado a la estructura sin atravesarla)
         standGroup.visible = isStitch;
         if (isStitch) {
-          const standPanelOffset = Math.min(-0.36, patExt.min - 0.04);
-          const extraShift = standPanelOffset - (-0.36); // <= 0 si el paciente es robusto o lateral
-          standGroup.rotation.set(0, azRad, 0);
+          const standPanelOffset = patExt.min - 0.015;
+          const extraShift = standPanelOffset - (-0.36);
+          const standRotY = Math.atan2(detNormal.x, detNormal.z);
+          standGroup.rotation.set(0, standRotY, 0);
           standGroup.position.set(
             detNormal.x * extraShift,
             useStepStool ? -0.68 : 0,
             detNormal.z * extraShift
           );
-          // FPD del Wallstand detrás del panel acrílico del aditamento GE
-          detPlaneOffset = standPanelOffset - 0.095;
+          // FPD del Wallstand inmediatamente detrás del panel acrílico del aditamento GE
+          detPlaneOffset = standPanelOffset - 0.065;
         }
 
         const denom = Math.max(0.32, worldTubeDir.dot(detNormal));
@@ -1102,10 +1110,31 @@
         const minDetY = gridHelper.position.y + fpdH / 2 + 0.05;
         if (detCenterWorld.y < minDetY) detCenterWorld.y = minDetY;
 
+        realOidU = Math.max(0.05, worldTarget.dot(detNormal) - detPlaneOffset);
+
         detGroup.position.copy(detCenterWorld);
         detGroup.up.set(0, 1, 0);
         detGroup.lookAt(detCenterWorld.clone().add(detNormal));
       }
+
+      // Calcular OID real (cm) y factor de magnificación geométrica M = SID / (SID - OID)
+      lastRealOidCm = Math.max(2, Math.min(45, realOidU * 41.5));
+      lastMagFactor = sidCm / Math.max(20, sidCm - lastRealOidCm);
+      const refSidCm = Math.max(80, Number(proj.sid) || 100);
+      const refOidCm = preset.oidCm || 10;
+      const refMag = refSidCm / Math.max(20, refSidCm - refOidCm);
+      const magRatio = Math.max(0.82, Math.min(1.38, lastMagFactor / refMag));
+
+      // Cámara DRR ortográfica reflejando la magnificación geométrica real (OID / SID)
+      const span = preset.span / magRatio;
+      const aspect = DRR_W / DRR_H;
+      drrCam.left = -span * aspect;
+      drrCam.right = span * aspect;
+      drrCam.top = span;
+      drrCam.bottom = -span;
+      drrCam.updateProjectionMatrix();
+      drrCam.position.set(tx + dir.x * dist, ty + dir.y * dist, tz + dir.z * dist);
+      drrCam.lookAt(tx, ty, tz);
 
       // Marcos de los 3 segmentos solapados del Wallstand 41×41 cm en Stitching
       stitchFramesGroup.visible = isStitch;
@@ -1202,8 +1231,9 @@
       const dei = doseUgy / XR646_TARGET_UGY;         // GE DEI ~1.0 objetivo
       const saturated = doseUgy >= XR646_SAT_UGY;     // Rango lineal 14-bit hasta ~50–80 µGy
 
-      // 2. MTF / Penumbra geométrica real: Ug = foco * OID / (SID - OID) + pitch 0.2 mm (200 µm)
-      const oidCm = (preset.oidCm || 10) * (0.75 + 0.25 * bodyFactor);
+      // 2. MTF / Penumbra geométrica real usando el OID físico medido en la escena 3D
+      const oidCm = lastRealOidCm || (preset.oidCm || 10) * (0.75 + 0.25 * bodyFactor);
+      const magFactor = lastMagFactor || sid / Math.max(20, sid - oidCm);
       const penumbraMm = focusMm * (oidCm / Math.max(20, sid - oidCm));
       const totalBlurMm = Math.sqrt(penumbraMm * penumbraMm + XR646_PITCH_MM * XR646_PITCH_MM);
 
@@ -1215,7 +1245,7 @@
         drrOutCtx.textAlign = "center";
         drrOutCtx.fillText("Cargando fantoma 3D GE Optima XR646...", DRR_W / 2, DRR_H / 2);
         drrOutCtx.textAlign = "left";
-        return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, focusMm, cuMm, saturated };
+        return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, oidCm, magFactor, focusMm, cuMm, saturated };
       }
 
       // 3. Render WebGL de atenuación ósea acumulada
@@ -1370,8 +1400,9 @@
       drrOutCtx.font = `bold ${Math.round(16 * DRR_SCALE)}px system-ui, sans-serif`;
       drrOutCtx.fillText("D", (preset.stitching ? 42 : 14) * DRR_SCALE, 24 * DRR_SCALE);
 
-      // Datos técnicos estilo consola GE Optima XR646 (Modo, AEC, DEI, µGy, foco, Cu)
+      // Datos técnicos estilo consola GE Optima XR646 (Incidencia, AEC, DEI, µGy, foco, Cu)
       const xrMode = (simState && simState.mode) || (proj && proj.mode) || "Wallstand";
+      const incTag = (simState && simState.incidence) || (preset.pa ? "PA" : "AP");
       const aecTag =
         xrMode === "Table_Free"
           ? "MANUAL"
@@ -1379,15 +1410,15 @@
             ? "AEC[" + simState.aecChambers.join("+") + "]"
             : "MANUAL";
       drrOutCtx.fillStyle = "rgba(148, 163, 184, 0.84)";
-      drrOutCtx.font = `600 ${Math.round(9.2 * DRR_SCALE)}px monospace`;
+      drrOutCtx.font = `600 ${Math.round(9.0 * DRR_SCALE)}px monospace`;
       drrOutCtx.fillText(
-        `XR646 · ${aecTag} · DEI ${dei.toFixed(2)} · ${doseUgy.toFixed(1)} µGy · F${focusMm}`,
+        `XR646 · ${incTag} · ${aecTag} · DEI ${dei.toFixed(2)} · Mag ${magFactor.toFixed(2)}×`,
         12 * DRR_SCALE,
         DRR_H - 10 * DRR_SCALE
       );
 
       drrOutCtx.fillStyle = "rgba(226, 232, 240, 0.92)";
-      drrOutCtx.font = `600 ${Math.round(10.2 * DRR_SCALE)}px monospace`;
+      drrOutCtx.font = `600 ${Math.round(10.0 * DRR_SCALE)}px monospace`;
       drrOutCtx.textAlign = "right";
       drrOutCtx.fillText(
         `${kvp} kVp · ${mas} mAs${cuMm > 0 ? " · " + cuMm + "Cu" : ""} · ${sid} cm`,
@@ -1396,7 +1427,7 @@
       );
       drrOutCtx.textAlign = "left";
 
-      return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, focusMm, cuMm, saturated };
+      return { relExposure, dei, doseUgy, penumbraMm, totalBlurMm, oidCm, magFactor, focusMm, cuMm, saturated };
     }
 
     function animate() {

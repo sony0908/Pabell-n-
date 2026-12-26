@@ -1527,6 +1527,21 @@
       return proj && proj.pediatric ? 0.1 : 0;
     }
 
+    function getDefaultIncidence(proj) {
+      const id = (proj && proj.id) || "";
+      if (
+        id === "torax-pa" ||
+        id === "cpn-waters" ||
+        id === "craneo-caldwell" ||
+        id === "hombro-y" ||
+        id === "rodilla-rosenberg" ||
+        id === "mano-pa"
+      ) {
+        return "PA";
+      }
+      return "AP";
+    }
+
     function syncSimToOptimum(proj) {
       if (!proj) return;
       const t = (proj.tech && proj.tech[habitus]) || (proj.tech && proj.tech.std) || { kvp: 75, mas: 10 };
@@ -1549,6 +1564,7 @@
         focusMm: getDefaultFocusMm(proj),
         cuMm: getDefaultCuMm(proj),
         mode,
+        incidence: getDefaultIncidence(proj),
         grid: proj.grid || (isTableFree ? "None" : "13:1"),
         aecChambers,
         aecActive: !isTableFree && aecChambers.length > 0,
@@ -1733,6 +1749,17 @@
         modePills.appendChild(modeSwitch);
       }
 
+      const incSwitch = el("div", "rg-mode-switch");
+      const btnIncAp = el("button", "rg-mode-opt", "AP");
+      btnIncAp.type = "button";
+      btnIncAp.title = "Incidencia Anteroposterior (espalda/posterior pegada al estativo o mesa)";
+      const btnIncPa = el("button", "rg-mode-opt", "PA");
+      btnIncPa.type = "button";
+      btnIncPa.title = "Incidencia Posteroanterior (pecho/anterior pegado al estativo o mesa)";
+      incSwitch.appendChild(btnIncAp);
+      incSwitch.appendChild(btnIncPa);
+      modePills.appendChild(incSwitch);
+
       const gridChip = el("button", "rg-grid-chip", "");
       gridChip.type = "button";
       modePills.appendChild(gridChip);
@@ -1772,7 +1799,7 @@
             return "🛏️ Adaptación Politrauma / Decúbito (Mesa Móvil · Sin Bucky/AEC): técnica manual. Ante sospecha de fractura de cadera o pelvis, NO rotar internamente las piernas; usar rejilla portátil 8:1 centrada perpendicular.";
           }
           if (proj.phantom === "chest_pa" || proj.phantom === "chest_lat") {
-            return "🛏️ Adaptación Decúbito / Camilla (Mesa Móvil · Sin Bucky/AEC): pasa a proyección AP manual (SID ~110 cm). Registrar siempre 'AP' y DFI real por magnificación cardíaca.";
+            return "🛏️ Adaptación Decúbito / Camilla (Mesa Móvil · Sin Bucky/AEC): técnica manual (SID ~110 cm). Registrar siempre la incidencia real (AP/PA) y DFI por magnificación cardíaca.";
           }
           if (proj.phantom === "spine_ap" || proj.phantom === "spine_lat") {
             return "🛏️ Adaptación Politrauma / Decúbito (Mesa Móvil · Sin Bucky/AEC): inmovilización estricta, exposición manual con rejilla portátil 8:1 y rayo estrictamente perpendicular para evitar grid cutoff.";
@@ -1791,6 +1818,10 @@
           btnModeWall.classList.toggle("is-active", !tf);
           btnModeTable.classList.toggle("is-active", tf);
         }
+        const curInc = (simState.incidence || getDefaultIncidence(proj)) === "PA" ? "PA" : "AP";
+        btnIncAp.classList.toggle("is-active", curInc === "AP");
+        btnIncPa.classList.toggle("is-active", curInc === "PA");
+
         gridChip.textContent = simState.grid === "None" ? "Sin rejilla" : "Rejilla " + (simState.grid || "13:1");
         gridChip.disabled = !tf;
         gridChip.title = tf
@@ -1898,8 +1929,19 @@
         applyAecAutoMas();
         refreshSimulator();
       });
-      const slRot = makeSlider("Rotación fantoma", -15, 15, 1, simState.rotation, "°", (v) => {
+      const slRot = makeSlider("Rotación fantoma", 0, 360, 1, simState.rotation, "°", (v) => {
         simState.rotation = v;
+        refreshSimulator();
+      });
+
+      btnIncAp.addEventListener("click", () => {
+        simState.incidence = "AP";
+        syncModeAndAecUi();
+        refreshSimulator();
+      });
+      btnIncPa.addEventListener("click", () => {
+        simState.incidence = "PA";
+        syncModeAndAecUi();
         refreshSimulator();
       });
 
@@ -2081,15 +2123,15 @@
         const dei = typeof simOut.dei === "number" ? simOut.dei : relExposure;
         const doseUgy = typeof simOut.doseUgy === "number" ? simOut.doseUgy : 3.0 * relExposure;
         const penumbraMm = typeof simOut.penumbraMm === "number" ? simOut.penumbraMm : 0.12;
+        const oidCm = typeof simOut.oidCm === "number" ? simOut.oidCm : 10;
+        const magFactor = typeof simOut.magFactor === "number" ? simOut.magFactor : 1.0;
         const saturated = Boolean(simOut.saturated);
 
         eiBar.classList.remove("is-ok", "is-warn", "is-bad");
-        const absRot = Math.abs(simState.rotation);
+        const rotMod = ((Number(simState.rotation) || 0) % 360 + 360) % 360;
+        const mildMisalign = (rotMod >= 4 && rotMod <= 14) || (rotMod >= 346 && rotMod <= 356);
 
-        if (absRot >= 7) {
-          eiBar.classList.add("is-bad");
-          eiStatus.textContent = "🔴 Imagen no diagnóstica: rotación excesiva (" + simState.rotation + "°)";
-        } else if (saturated) {
+        if (saturated) {
           eiBar.classList.add("is-bad");
           eiStatus.textContent = "🔴 Saturación 14-bit (> 65 µGy): reduce mAs o kVp";
         } else if (dei < 0.6) {
@@ -2098,12 +2140,17 @@
         } else if (dei > 1.65) {
           eiBar.classList.add("is-bad");
           eiStatus.textContent = "🔴 Sobreexpuesta (DEI > 1.65): dosis innecesaria al paciente";
-        } else if (absRot >= 4 || dei < 0.78 || dei > 1.3) {
+        } else if (mildMisalign || dei < 0.78 || dei > 1.3) {
           eiBar.classList.add("is-warn");
-          eiStatus.textContent = "🟡 En límite diagnóstico: ajustar exposición (DEI ~1.0) o alineación";
+          eiStatus.textContent = mildMisalign
+            ? "🟡 Rotación leve (" + rotMod + "°): revisar simetría o usar oblicua intencional"
+            : "🟡 En límite diagnóstico: ajustar exposición (DEI ~1.0)";
         } else {
           eiBar.classList.add("is-ok");
-          eiStatus.textContent = "🟢 Óptima GE XR646 (Tissue Equalization 14-bit · DQE 68%)";
+          eiStatus.textContent =
+            "🟢 Óptima GE XR646 · " +
+            (simState.incidence || "AP") +
+            " (Tissue Equalization 14-bit · DQE 68%)";
         }
 
         eiNum.textContent =
@@ -2111,7 +2158,11 @@
           dei.toFixed(2) +
           " · " +
           doseUgy.toFixed(1) +
-          " µGy (obj. 2.5–3.5) · Ug " +
+          " µGy · OID " +
+          oidCm.toFixed(0) +
+          " cm · Mag " +
+          magFactor.toFixed(2) +
+          "× · Ug " +
           penumbraMm.toFixed(2) +
           " mm";
       }
