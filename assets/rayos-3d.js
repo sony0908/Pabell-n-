@@ -510,16 +510,32 @@
     setupPivot.add(setupSkelWrap);
     roomTransformGroup.add(setupPivot);
 
-    // Rig visual desacoplado en espacio mundo (Tubo OTS, Haz colimado y Detector/Bucky independientes)
-    // Así el detector permanece SIEMPRE estrictamente vertical (Wallstand) u horizontal (Mesa), jamás inclinado.
-    const tubeMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.5 });
-    const colMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 });
-    const tubeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.42), tubeMat);
-    const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.11), colMat);
-    collimator.position.z = -0.25;
+    // ================= CABEZAL OTS REAL GE OPTIMA XR646 =================
+    // Tubo cilíndrico blanco + colimador rectangular + manillar curvo azul-gris + pantalla LCD frontal
+    const geWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.36, metalness: 0.12 });
+    const geSideBlueMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.44, metalness: 0.32 });
+    const geDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 });
+    const geFaceMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.48, metalness: 0.08 });
+    const colAccentMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.2 });
+
     const tubeGroup = new THREE.Group();
-    tubeGroup.add(tubeHousing);
-    tubeGroup.add(collimator);
+    // Tubo cilíndrico principal (eje X)
+    const tubeCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.44, 18), geWhiteMat);
+    tubeCyl.rotation.z = Math.PI / 2;
+    tubeCyl.position.set(0, 0.06, 0.06);
+    // Colimador blanco bajo el tubo (apuntando hacia -Z)
+    const collimator = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.18), geWhiteMat);
+    collimator.position.set(0, 0, -0.18);
+    const colRim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.03), colAccentMat);
+    colRim.position.set(0, 0, -0.28);
+    // Consola frontal LCD con botones + manillar curvo azul-gris característico GE
+    const otsConsole = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.05), geFaceMat);
+    otsConsole.position.set(0, 0.04, 0.24);
+    const otsScreen = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.15, 0.015), geDarkMat);
+    otsScreen.position.set(0, 0.07, 0.268);
+    const otsHandleRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.020, 10, 20), geSideBlueMat);
+    otsHandleRing.position.set(0, 0.04, 0.24);
+    tubeGroup.add(tubeCyl, collimator, colRim, otsConsole, otsScreen, otsHandleRing);
     setupScene.add(tubeGroup);
 
     // Grupo del haz colimado + rayo central (orientado entre la cara del colimador y el centro del detector)
@@ -548,19 +564,111 @@
     beamGroup.add(rayLine);
     setupScene.add(beamGroup);
 
-    // Detector / Bucky unitario 1×1 (independiente del ángulo cráneo-caudal del tubo)
-    const detMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 0.028),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x065f46, emissiveIntensity: 0.65, roughness: 0.45 })
+    // ================= DETECTOR DIGITAL GE 5136848-2 (41×41 cm FPD) =================
+    // Tamaño real fijo 41×41 cm (0.98 × 0.98 u): carcasa blanca biselada, costado azul-gris perforado,
+    // cara activa de fibra de carbono gris claro con los 3 círculos de cámaras AEC (L, R, C) + cruz central
+    // y manillar curvo azul-gris posterior.
+    const detGroup = new THREE.Group();
+    const detCaseW = FPD_SIZE_U + 0.16; // 1.14 u (~47 cm exterior)
+    const detCaseD = 0.15;              // ~6.2 cm espesor real del bucky digital
+    // Carcasa blanca principal (cara activa frontal en z = 0, cuerpo hacia atrás en -Z)
+    const detBody = new THREE.Mesh(new THREE.BoxGeometry(detCaseW, detCaseW, detCaseD), geWhiteMat);
+    detBody.position.set(0, 0, -detCaseD / 2 - 0.008);
+    // Panel lateral azul-gris perforado (lado de inserción de rejilla/cable como en foto real)
+    const detSidePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.032, detCaseW - 0.08, detCaseD - 0.02),
+      geSideBlueMat
     );
-    const detFrame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.032)),
+    detSidePanel.position.set(detCaseW / 2 + 0.004, 0, -detCaseD / 2 - 0.008);
+    // Cara activa 41×41 cm gris claro + marco negro interior
+    const detActiveFace = new THREE.Mesh(new THREE.BoxGeometry(FPD_SIZE_U, FPD_SIZE_U, 0.014), geFaceMat);
+    detActiveFace.position.set(0, 0, -0.002);
+    const detBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(FPD_SIZE_U, FPD_SIZE_U, 0.018)),
+      new THREE.LineBasicMaterial({ color: 0x334155 })
+    );
+    detBorder.position.set(0, 0, 0.002);
+
+    // 3 círculos de cámaras AEC (L, R superiores + C central con cruz "+") impresos en cara frontal
+    const aecIdleMat = new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide });
+    const aecActiveMat = new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide });
+    const aecRingGeo = new THREE.RingGeometry(0.082, 0.096, 24);
+    const aecChamberRings = {
+      L: new THREE.Mesh(aecRingGeo, aecIdleMat),
+      R: new THREE.Mesh(aecRingGeo, aecIdleMat),
+      C: new THREE.Mesh(aecRingGeo, aecIdleMat)
+    };
+    aecChamberRings.L.position.set(-0.20, 0.16, 0.009);
+    aecChamberRings.R.position.set(0.20, 0.16, 0.009);
+    aecChamberRings.C.position.set(0, -0.02, 0.009);
+    // Cruz central "+" dentro de la cámara C
+    const crossH = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.011), aecIdleMat);
+    crossH.position.set(0, -0.02, 0.010);
+    const crossV = new THREE.Mesh(new THREE.PlaneGeometry(0.011, 0.075), aecIdleMat);
+    crossV.position.set(0, -0.02, 0.010);
+
+    // Marco dinámico de campo colimado proyectado sobre la cara del detector (colW × colH)
+    const detColField = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.006)),
       new THREE.LineBasicMaterial({ color: 0x10b981 })
     );
-    const detGroup = new THREE.Group();
-    detGroup.add(detMesh);
-    detGroup.add(detFrame);
+    detColField.position.set(0, 0, 0.012);
+
+    // Manillar curvo azul-gris detrás del detector (característico del Wallstand GE 5136848-2)
+    const detGripArc = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.024, 10, 22, Math.PI * 0.72), geSideBlueMat);
+    detGripArc.rotation.y = Math.PI / 2;
+    detGripArc.rotation.z = -Math.PI * 0.36;
+    detGripArc.position.set(0.32, 0, -detCaseD - 0.10);
+    const detGripArcL = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.024, 10, 22, Math.PI * 0.72), geSideBlueMat);
+    detGripArcL.rotation.y = Math.PI / 2;
+    detGripArcL.rotation.z = -Math.PI * 0.36;
+    detGripArcL.position.set(-0.32, 0, -detCaseD - 0.10);
+
+    detGroup.add(
+      detBody,
+      detSidePanel,
+      detActiveFace,
+      detBorder,
+      aecChamberRings.L,
+      aecChamberRings.R,
+      aecChamberRings.C,
+      crossH,
+      crossV,
+      detColField,
+      detGripArc,
+      detGripArcL
+    );
     setupScene.add(detGroup);
+
+    // ================= COLUMNA VERTICAL + CARRO DESLIZANTE + BRAZO DEL ESTATIVO GE =================
+    // Basado en fotos reales: columna vertical blanca apoyada en el suelo (altura ~2.05 m = 4.95 u),
+    // ranura lateral oscura, display GE superior oscuro, carro móvil a la altura exacta del detector
+    // y brazo horizontal en voladizo que sostiene el detector (tanto vertical como horizontal bajo mesa).
+    const wallstandColGroup = new THREE.Group();
+    const wsColH = 4.95;
+    const wsPillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, wsColH, 0.44), geWhiteMat);
+    wsPillar.position.set(0, wsColH / 2, 0);
+    const wsSlotL = new THREE.Mesh(new THREE.BoxGeometry(0.03, wsColH - 0.55, 0.06), geDarkMat);
+    wsSlotL.position.set(-0.215, wsColH / 2 - 0.15, 0.08);
+    const wsSlotR = new THREE.Mesh(new THREE.BoxGeometry(0.03, wsColH - 0.55, 0.06), geDarkMat);
+    wsSlotR.position.set(0.215, wsColH / 2 - 0.15, 0.08);
+    const wsBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.62), geSideBlueMat);
+    wsBase.position.set(0, 0.05, 0.04);
+    const wsTopDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.04), geDarkMat);
+    wsTopDisplay.position.set(0, wsColH - 0.28, 0.22);
+
+    // Carro deslizante vertical + brazo horizontal en voladizo (se mueve en Y al nivel del detector)
+    const wsCarriage = new THREE.Group();
+    const wsSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.50), geWhiteMat);
+    const wsArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 1.0), geWhiteMat);
+    wsArm.position.set(0, 0, 0.50);
+    const wsSideHandle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 14, Math.PI), geFaceMat);
+    wsSideHandle.rotation.y = Math.PI / 2;
+    wsSideHandle.position.set(0.14, 0, 0.48);
+    wsCarriage.add(wsSleeve, wsArm, wsSideHandle);
+
+    wallstandColGroup.add(wsPillar, wsSlotL, wsSlotR, wsBase, wsTopDisplay, wsCarriage);
+    setupScene.add(wallstandColGroup);
 
     // ================= PANEL DERECHO: RADIOGRAFÍA DRR EN WEBGL =================
     clearNode(radHost);
@@ -983,9 +1091,26 @@
           : Boolean(preset.pa);
       const localTubeDir = usePa ? dir.clone().negate() : dir.clone();
 
-      const fpdW = isStitch ? FPD_SIZE_U : Math.max(colW, 0.56);
-      const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
-      detGroup.scale.set(fpdW, fpdH, 1);
+      const fpdH = isStitch ? FPD_SIZE_U * 2.55 : detCaseW;
+      // Mantener el detector GE 5136848-2 en su tamaño físico real 41×41 cm (sin deformar círculos AEC)
+      detGroup.scale.set(1, 1, 1);
+      detColField.scale.set(
+        Math.max(0.28, Math.min(FPD_SIZE_U, colW)),
+        Math.max(0.28, Math.min(FPD_SIZE_U, colH)),
+        1
+      );
+      // Iluminar en el frente del detector 3D las cámaras AEC activas (L, C, R)
+      const activeAecList =
+        !isTable && simState && simState.aecActive && Array.isArray(simState.aecChambers)
+          ? simState.aecChambers
+          : [];
+      ["L", "C", "R"].forEach((ch) => {
+        if (aecChamberRings[ch]) {
+          aecChamberRings[ch].material = activeAecList.includes(ch) ? aecActiveMat : aecIdleMat;
+        }
+      });
+      detGripArc.visible = !isTable || isCrossTable;
+      detGripArcL.visible = !isTable || isCrossTable;
 
       // 1. Orientar paciente (bipedestación vs decúbito supino/prono/lateral en Mesa Móvil — no gira al mover el tubo)
       if (isTable) {
@@ -1047,7 +1172,7 @@
 
         if (isCrossTable) {
           // MODO CROSS-TABLE / RAYO HORIZONTAL (|rotación tubo| ≥ 60°):
-          // El tubo jamás dispara desde abajo del tablero; el FPD portátil se apoya VERTICAL sobre la mesa
+          // El tubo jamás dispara desde abajo del tablero; el FPD se ubica VERTICAL sobre la mesa
           // pegado al costado opuesto del paciente inmovilizado.
           if (worldTubeDir.y < 0) {
             worldTubeDir.y = 0;
@@ -1063,15 +1188,28 @@
           const tDet = (detPlaneOffset - worldTarget.dot(detNormal)) / denom;
           detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
           // Apoyar el borde inferior del FPD vertical sobre la superficie del tablero (nunca atraviesa la mesa)
-          const minCrossDetY = tableTopY + fpdH / 2 + 0.012;
+          const minCrossDetY = tableTopY + detCaseW / 2 + 0.012;
           if (detCenterWorld.y < minCrossDetY) detCenterWorld.y = minCrossDetY;
-          detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+          detCenterWorld.z = Math.max(-1.65, Math.min(1.65, detCenterWorld.z));
 
           realOidU = Math.max(0.05, worldTarget.dot(detNormal) - detPlaneOffset);
 
           detGroup.position.copy(detCenterWorld);
           detGroup.up.set(0, 1, 0);
           detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+
+          // Columna vertical del estativo detrás del detector vertical Cross-Table
+          const colDist = 1.15;
+          wallstandColGroup.visible = true;
+          wallstandColGroup.position.set(
+            detCenterWorld.x - detNormal.x * colDist,
+            gridHelper.position.y,
+            detCenterWorld.z - detNormal.z * colDist
+          );
+          wallstandColGroup.rotation.set(0, Math.atan2(detNormal.x, detNormal.z), 0);
+          wsCarriage.position.set(0, Math.max(0.45, Math.min(wsColH - 0.55, detCenterWorld.y - gridHelper.position.y)), 0);
+          wsArm.scale.set(1, 1, colDist - detCaseD);
+          wsArm.position.set(0, 0, (colDist - detCaseD) / 2);
         } else {
           // MODO CENITAL / OBLICUO EN MESA (|rotación tubo| < 60°):
           // Garantizar que el tubo siempre dispare desde arriba de la camilla (nunca rasante ni desde el suelo)
@@ -1079,20 +1217,30 @@
             worldTubeDir.y = 0.45;
             worldTubeDir.normalize();
           }
-          // Detector estrictamente HORIZONTAL bajo el tablero radiolúcido
-          const detPlaneY = tableTopY - 0.082;
+          // Detector GE 5136848-2 basculado 90° HORIZONTAL bajo el tablero radiolúcido de la mesa móvil
+          const detPlaneY = tableTopY - 0.072;
           detNormal.set(0, 1, 0);
           const tDet = (detPlaneY - worldTarget.y) / Math.max(0.45, worldTubeDir.y);
           detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
           detCenterWorld.y = detPlaneY;
-          detCenterWorld.x = Math.max(-0.62, Math.min(0.62, detCenterWorld.x));
-          detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+          detCenterWorld.x = Math.max(-0.45, Math.min(0.45, detCenterWorld.x));
+          detCenterWorld.z = Math.max(-1.55, Math.min(1.55, detCenterWorld.z));
 
           realOidU = Math.max(0.05, worldTarget.y - detPlaneY);
 
           detGroup.position.copy(detCenterWorld);
           detGroup.up.set(0, 0, -1);
           detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+
+          // Columna del estativo al costado de la mesa móvil (como en foto real) con brazo horizontal bajo el tablero
+          const colX = -1.42;
+          const armReach = Math.max(0.55, detCenterWorld.x - colX - detCaseW / 2 + 0.06);
+          wallstandColGroup.visible = true;
+          wallstandColGroup.position.set(colX, gridHelper.position.y, detCenterWorld.z);
+          wallstandColGroup.rotation.set(0, Math.PI / 2, 0);
+          wsCarriage.position.set(0, Math.max(0.45, detCenterWorld.y - gridHelper.position.y - detCaseD / 2), 0);
+          wsArm.scale.set(1, 0.55, armReach);
+          wsArm.position.set(0, 0, armReach / 2);
         }
       } else {
         tableGroup.visible = false;
@@ -1145,7 +1293,7 @@
         const tDet = (detPlaneOffset - worldTarget.dot(detNormal)) / denom;
         detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
         // Evitar que el borde inferior del detector atraviese el piso de la sala
-        const minDetY = gridHelper.position.y + fpdH / 2 + 0.05;
+        const minDetY = gridHelper.position.y + detCaseW / 2 + 0.05;
         if (detCenterWorld.y < minDetY) detCenterWorld.y = minDetY;
 
         realOidU = Math.max(0.05, worldTarget.dot(detNormal) - detPlaneOffset);
@@ -1153,6 +1301,21 @@
         detGroup.position.copy(detCenterWorld);
         detGroup.up.set(0, 1, 0);
         detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+
+        // Columna vertical del Estativo Mural Digital GE 5136848-2 detrás del detector
+        const colDist = 1.12;
+        wallstandColGroup.visible = !isIsolatedLimb;
+        if (wallstandColGroup.visible) {
+          wallstandColGroup.position.set(
+            detCenterWorld.x - detNormal.x * colDist,
+            gridHelper.position.y,
+            detCenterWorld.z - detNormal.z * colDist
+          );
+          wallstandColGroup.rotation.set(0, Math.atan2(detNormal.x, detNormal.z), 0);
+          wsCarriage.position.set(0, Math.max(0.45, Math.min(wsColH - 0.55, detCenterWorld.y - gridHelper.position.y)), 0);
+          wsArm.scale.set(1, 1, colDist - detCaseD);
+          wsArm.position.set(0, 0, (colDist - detCaseD) / 2);
+        }
       }
 
       // Calcular OID real (cm) y factor de magnificación geométrica M = SID / (SID - OID)
