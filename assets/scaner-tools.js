@@ -202,12 +202,14 @@
 
       const grid = el("div", "sc-grid-2");
 
-      // Método
+      // Método (por defecto MDRD-4 IDMS de la Sociedad Española de Nefrología)
       const fMethod = el("div", "sc-field");
       fMethod.appendChild(el("label", "", "Fórmula"));
       const selMethod = el("select", "sc-select");
       [
-        { v: "ckd2021", l: "CKD-EPI 2021 (estándar sin raza)" },
+        { v: "mdrd4_idms", l: "MDRD-4 IDMS (S.E.N. · Estándar)" },
+        { v: "mdrd4", l: "MDRD-4 Clásico (S.E.N. · Factor 186)" },
+        { v: "ckd2021", l: "CKD-EPI 2021 (sin raza)" },
         { v: "cg", l: "Cockcroft-Gault (requiere peso)" }
       ].forEach((o) => {
         const opt = el("option", "", o.l);
@@ -250,14 +252,28 @@
       fSex.appendChild(el("label", "", "Sexo biológico"));
       const selSex = el("select", "sc-select");
       [
-        { v: "F", l: "Femenino" },
-        { v: "M", l: "Masculino" }
+        { v: "F", l: "Mujer" },
+        { v: "M", l: "Hombre" }
       ].forEach((o) => {
         const opt = el("option", "", o.l);
         opt.value = o.v;
         selSex.appendChild(opt);
       });
       fSex.appendChild(selSex);
+
+      // Factor afrodescendiente (solo MDRD S.E.N., por defecto NO)
+      const fRace = el("div", "sc-field");
+      fRace.appendChild(el("label", "", "Afrodescendiente (factor MDRD S.E.N.)"));
+      const selRace = el("select", "sc-select");
+      [
+        { v: "no", l: "No (× 1.0)" },
+        { v: "yes", l: "Sí (× 1.212)" }
+      ].forEach((o) => {
+        const opt = el("option", "", o.l);
+        opt.value = o.v;
+        selRace.appendChild(opt);
+      });
+      fRace.appendChild(selRace);
 
       // Peso (solo Cockcroft-Gault)
       const fWeight = el("div", "sc-field hidden");
@@ -274,6 +290,7 @@
       grid.appendChild(fCr);
       grid.appendChild(fAge);
       grid.appendChild(fSex);
+      grid.appendChild(fRace);
       grid.appendChild(fWeight);
       card.appendChild(grid);
 
@@ -281,7 +298,7 @@
       const hero = el("div", "sc-result-hero");
       const leftRes = el("div");
       const bigNum = el("div", "sc-big-num", "—");
-      const bigUnit = el("div", "sc-big-unit", "mL/min/1.73 m²");
+      const bigUnit = el("div", "sc-big-unit", "mL/min/1.73 m² (MDRD-4 IDMS · S.E.N.)");
       leftRes.appendChild(bigNum);
       leftRes.appendChild(bigUnit);
 
@@ -302,13 +319,24 @@
 
       function recalcTfg() {
         const method = selMethod.value;
+        const isMdrd = method === "mdrd4_idms" || method === "mdrd4";
         fWeight.classList.toggle("hidden", method !== "cg");
-        bigUnit.textContent = method === "cg" ? "mL/min (Cockcroft-Gault)" : "mL/min/1.73 m² (CKD-EPI 2021)";
+        fRace.classList.toggle("hidden", !isMdrd);
+        if (method === "mdrd4_idms") {
+          bigUnit.textContent = "mL/min/1.73 m² (MDRD-4 IDMS · S.E.N.)";
+        } else if (method === "mdrd4") {
+          bigUnit.textContent = "mL/min/1.73 m² (MDRD-4 Clásico · S.E.N.)";
+        } else if (method === "cg") {
+          bigUnit.textContent = "mL/min (Cockcroft-Gault)";
+        } else {
+          bigUnit.textContent = "mL/min/1.73 m² (CKD-EPI 2021)";
+        }
 
         const crRaw = parseFloat(inCr.value);
         const age = parseFloat(inAge.value);
         const weight = parseFloat(inWeight.value);
         const isFemale = selSex.value === "F";
+        const isAfro = selRace.value === "yes";
 
         hero.classList.remove("is-green", "is-yellow", "is-red");
 
@@ -323,7 +351,18 @@
         const scr = selCrUnit.value === "µmol/L" ? crRaw / 88.4 : crRaw;
         let value = null;
 
-        if (method === "ckd2021") {
+        if (method === "mdrd4_idms" || method === "mdrd4") {
+          // Ecuación oficial Sociedad Española de Nefrología (S.E.N.):
+          // MDRD-4 IDMS: 175 × Cr^-1.154 × Edad^-0.203 × (0.742 si mujer) × (1.212 si afrodescendiente)
+          // MDRD-4 clásico (no IDMS): factor inicial 186
+          const kMdrd = method === "mdrd4_idms" ? 175 : 186;
+          value =
+            kMdrd *
+            Math.pow(scr, -1.154) *
+            Math.pow(age, -0.203) *
+            (isFemale ? 0.742 : 1.0) *
+            (isAfro ? 1.212 : 1.0);
+        } else if (method === "ckd2021") {
           const kappa = isFemale ? 0.7 : 0.9;
           const alpha = isFemale ? -0.241 : -0.302;
           const sexFactor = isFemale ? 1.012 : 1.0;
@@ -362,17 +401,19 @@
         }
       }
 
-      [selMethod, inCr, selCrUnit, inAge, selSex, inWeight].forEach((ctrl) =>
+      [selMethod, inCr, selCrUnit, inAge, selSex, selRace, inWeight].forEach((ctrl) =>
         ctrl.addEventListener("input", recalcTfg)
       );
       selMethod.addEventListener("change", recalcTfg);
       selCrUnit.addEventListener("change", recalcTfg);
       selSex.addEventListener("change", recalcTfg);
+      selRace.addEventListener("change", recalcTfg);
 
       btnClear.addEventListener("click", () => {
         inCr.value = "";
         inAge.value = "";
         inWeight.value = "";
+        selRace.value = "no";
         recalcTfg();
         inCr.focus();
       });
