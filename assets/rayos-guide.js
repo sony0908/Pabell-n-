@@ -1559,6 +1559,7 @@
         sid: Number(proj.sid) || 100,
         rotation: 0,
         angle: Number(proj.angle) || 0,
+        tubeRoll: 0,
         bodyFactor: bf,
         bodyRef: bf,
         focusMm: getDefaultFocusMm(proj),
@@ -1969,6 +1970,7 @@
           applyAecAutoMas();
         }
         syncModeAndAecUi();
+        if (typeof syncTubeRollLimits === "function") syncTubeRollLimits();
         refreshSimulator();
       }
 
@@ -2026,6 +2028,39 @@
         refreshSimulator();
       });
       slAngle.valEl.textContent = formatAngle(initAngle);
+
+      const formatTubeRoll = (deg) => {
+        if (Math.abs(deg) >= 85) return (deg > 0 ? "+" : "") + deg + "° Cross-Table";
+        if (deg > 0) return "+" + deg + "° Izq.";
+        if (deg < 0) return deg + "° Der.";
+        return "0° (Neutro)";
+      };
+      const maxRollInit = isTableFreeNow() ? 90 : 45;
+      const initRoll = Math.max(-maxRollInit, Math.min(maxRollInit, Number(simState.tubeRoll) || 0));
+      simState.tubeRoll = initRoll;
+      const slTubeRoll = makeSlider(
+        "Rotación tubo (Cross-Table)",
+        -maxRollInit,
+        maxRollInit,
+        1,
+        initRoll,
+        "°",
+        (v) => {
+          simState.tubeRoll = v;
+          slTubeRoll.valEl.textContent = formatTubeRoll(v);
+          refreshSimulator();
+        }
+      );
+      slTubeRoll.valEl.textContent = formatTubeRoll(initRoll);
+
+      function syncTubeRollLimits() {
+        const lim = isTableFreeNow() ? 90 : 45;
+        slTubeRoll.inp.min = String(-lim);
+        slTubeRoll.inp.max = String(lim);
+        simState.tubeRoll = Math.max(-lim, Math.min(lim, Number(simState.tubeRoll) || 0));
+        slTubeRoll.inp.value = String(simState.tubeRoll);
+        slTubeRoll.valEl.textContent = formatTubeRoll(simState.tubeRoll);
+      }
 
       const slBody = makeSlider(
         "Contextura corporal",
@@ -2179,6 +2214,7 @@
         slRot.valEl.textContent = "0 °";
         slAngle.inp.value = String(simState.angle);
         slAngle.valEl.textContent = formatAngle(simState.angle);
+        syncTubeRollLimits();
         const pctBody = Math.round((simState.bodyFactor || 1.0) * 100);
         slBody.inp.value = String(pctBody);
         slBody.valEl.textContent = pctBody + " %";

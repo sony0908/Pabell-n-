@@ -940,8 +940,25 @@
       setupPivot.rotation.set(0, rotRad, 0);
       drrPivot.rotation.set(0, rotRad, 0);
 
-      // Dirección del haz: azimut + angulación cráneo-caudal en vivo (+ cefálico / - caudal)
-      const azimDeg = preset.azim;
+      // Escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
+      const sidCm = Math.max(80, Number(simState.sid) || 100);
+      const sidU = sidCm / 41.5;
+      const colW = preset.colW || 0.8;
+      const colH = preset.colH || 0.9;
+      const isStitch = Boolean(preset.stitching);
+      const activeMode = (simState && simState.mode) || (proj && proj.mode) || (preset.table ? "Table_Free" : "Wallstand");
+      const isIsolatedLimb = Boolean(proj && (proj.id === "mano-pa" || proj.id === "codo-ped"));
+      const isTable = !isStitch && activeMode === "Table_Free" && !isIsolatedLimb;
+
+      // Rotación mediolateral del tubo OTS (eje horizontal desde vista del paciente):
+      // Mesa Móvil: -90°..+90° (Cross-Table / rayo horizontal sin mover al paciente); Estativo: -45°..+45°
+      const maxRoll = isTable ? 90 : 45;
+      const tubeRollDeg = Math.max(-maxRoll, Math.min(maxRoll, Number(simState && simState.tubeRoll) || 0));
+      const isCrossTable = isTable && Math.abs(tubeRollDeg) >= 60;
+
+      // Dirección del haz: azimut base + rotación del tubo + angulación cráneo-caudal (+ cefálico / - caudal)
+      const baseAzimDeg = preset.azim;
+      const azimDeg = baseAzimDeg + tubeRollDeg;
       const baseAngle = Number(proj.angle) || 0;
       const rcAngle = typeof simState.angle === "number" ? simState.angle : baseAngle;
       const deltaRc = rcAngle - baseAngle;
@@ -959,16 +976,6 @@
         Math.cos(azRad) * Math.cos(elRad)
       ).normalize();
 
-      // Escala física real 1:1 (1 u = 41.5 cm => 100 cm = 2.41 u, 180 cm = 4.34 u)
-      const sidCm = Math.max(80, Number(simState.sid) || 100);
-      const sidU = sidCm / 41.5;
-      const colW = preset.colW || 0.8;
-      const colH = preset.colH || 0.9;
-      const isStitch = Boolean(preset.stitching);
-      const activeMode = (simState && simState.mode) || (proj && proj.mode) || (preset.table ? "Table_Free" : "Wallstand");
-      const isIsolatedLimb = Boolean(proj && (proj.id === "mano-pa" || proj.id === "codo-ped"));
-      const isTable = !isStitch && activeMode === "Table_Free" && !isIsolatedLimb;
-
       // Incidencia AP o PA seleccionable en vivo (pega cara posterior en AP o cara anterior en PA al estativo/mesa)
       const usePa =
         simState && (simState.incidence === "PA" || simState.incidence === "AP")
@@ -980,10 +987,10 @@
       const fpdH = isStitch ? FPD_SIZE_U * 2.55 : Math.max(colH, 0.62);
       detGroup.scale.set(fpdW, fpdH, 1);
 
-      // 1. Orientar paciente (bipedestación vs decúbito supino/prono/lateral en Mesa Móvil)
+      // 1. Orientar paciente (bipedestación vs decúbito supino/prono/lateral en Mesa Móvil — no gira al mover el tubo)
       if (isTable) {
         const tableLat =
-          preset.tableLateral || (azimDeg === 90 ? "left" : azimDeg === -90 ? "right" : null);
+          preset.tableLateral || (baseAzimDeg === 90 ? "left" : baseAzimDeg === -90 ? "right" : null);
         const basis = new THREE.Matrix4();
         if (tableLat === "left") {
           basis.makeBasis(
@@ -1029,10 +1036,6 @@
 
       // 2. Posicionar Mesa / Estativo / Detector pegado al máximo a la estructura sin intersecciones
       if (isTable) {
-        if (worldTubeDir.y < 0.35) {
-          worldTubeDir.y = 0.35;
-          worldTubeDir.normalize();
-        }
         const yExt = getPatientExtentAlongAxis(setupPivot, UP_Y, worldTarget, 0);
         // Pegar el tablero justo bajo la superficie más baja del paciente (~3 mm de holgura) para minimizar OID
         const tableTopY = yExt.min - 0.008;
@@ -1042,20 +1045,55 @@
         standGroup.visible = false;
         gridHelper.position.y = tableTopY - 1.81;
 
-        // Detector estrictamente HORIZONTAL bajo el tablero radiolúcido (nunca inclinado ni tocando mesa/paciente)
-        const detPlaneY = tableTopY - 0.082;
-        detNormal.set(0, 1, 0);
-        const tDet = (detPlaneY - worldTarget.y) / Math.max(0.35, worldTubeDir.y);
-        detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
-        detCenterWorld.y = detPlaneY;
-        detCenterWorld.x = Math.max(-0.55, Math.min(0.55, detCenterWorld.x));
-        detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+        if (isCrossTable) {
+          // MODO CROSS-TABLE / RAYO HORIZONTAL (|rotación tubo| ≥ 60°):
+          // El tubo jamás dispara desde abajo del tablero; el FPD portátil se apoya VERTICAL sobre la mesa
+          // pegado al costado opuesto del paciente inmovilizado.
+          if (worldTubeDir.y < 0) {
+            worldTubeDir.y = 0;
+            worldTubeDir.normalize();
+          }
+          detNormal.set(worldTubeDir.x, 0, worldTubeDir.z);
+          if (detNormal.lengthSq() < 1e-4) detNormal.set(1, 0, 0);
+          detNormal.normalize();
 
-        realOidU = Math.max(0.05, worldTarget.y - detPlaneY);
+          const patExt = getPatientExtentAlongAxis(setupPivot, detNormal, worldTarget, 0);
+          const detPlaneOffset = patExt.min - 0.015;
+          const denom = Math.max(0.32, worldTubeDir.dot(detNormal));
+          const tDet = (detPlaneOffset - worldTarget.dot(detNormal)) / denom;
+          detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
+          // Apoyar el borde inferior del FPD vertical sobre la superficie del tablero (nunca atraviesa la mesa)
+          const minCrossDetY = tableTopY + fpdH / 2 + 0.012;
+          if (detCenterWorld.y < minCrossDetY) detCenterWorld.y = minCrossDetY;
+          detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
 
-        detGroup.position.copy(detCenterWorld);
-        detGroup.up.set(0, 0, -1);
-        detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+          realOidU = Math.max(0.05, worldTarget.dot(detNormal) - detPlaneOffset);
+
+          detGroup.position.copy(detCenterWorld);
+          detGroup.up.set(0, 1, 0);
+          detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+        } else {
+          // MODO CENITAL / OBLICUO EN MESA (|rotación tubo| < 60°):
+          // Garantizar que el tubo siempre dispare desde arriba de la camilla (nunca rasante ni desde el suelo)
+          if (worldTubeDir.y < 0.45) {
+            worldTubeDir.y = 0.45;
+            worldTubeDir.normalize();
+          }
+          // Detector estrictamente HORIZONTAL bajo el tablero radiolúcido
+          const detPlaneY = tableTopY - 0.082;
+          detNormal.set(0, 1, 0);
+          const tDet = (detPlaneY - worldTarget.y) / Math.max(0.45, worldTubeDir.y);
+          detCenterWorld.copy(worldTarget).addScaledVector(worldTubeDir, tDet);
+          detCenterWorld.y = detPlaneY;
+          detCenterWorld.x = Math.max(-0.62, Math.min(0.62, detCenterWorld.x));
+          detCenterWorld.z = Math.max(-1.85, Math.min(1.85, detCenterWorld.z));
+
+          realOidU = Math.max(0.05, worldTarget.y - detPlaneY);
+
+          detGroup.position.copy(detCenterWorld);
+          detGroup.up.set(0, 0, -1);
+          detGroup.lookAt(detCenterWorld.clone().add(detNormal));
+        }
       } else {
         tableGroup.visible = false;
 
@@ -1149,8 +1187,14 @@
         }
       });
 
-      // 3. Posicionar Tubo OTS a distancia SID 1:1 exacta + Haz colimado desde colimador hasta detector
+      // 3. Posicionar Tubo OTS a distancia SID 1:1 exacta con límite físico estricto sobre piso/tablero
       const tubePosWorld = detCenterWorld.clone().addScaledVector(worldTubeDir, sidU);
+      const minTubeY = isTable ? tableGroup.position.y + 0.14 : gridHelper.position.y + 0.65;
+      if (tubePosWorld.y < minTubeY) {
+        tubePosWorld.y = minTubeY;
+        worldTubeDir.subVectors(tubePosWorld, detCenterWorld).normalize();
+        tubePosWorld.copy(detCenterWorld).addScaledVector(worldTubeDir, sidU);
+      }
       const safeUp = Math.abs(worldTubeDir.y) > 0.95
         ? new THREE.Vector3(0, 0, -1)
         : new THREE.Vector3(0, 1, 0);
